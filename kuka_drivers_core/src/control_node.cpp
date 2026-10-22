@@ -56,6 +56,7 @@ int main(int argc, char ** argv)
 
         if (cpu >= 0)
         {
+#ifdef __linux__
           cpu_set_t cpuset;
           CPU_ZERO(&cpuset);
           CPU_SET(cpu, &cpuset);
@@ -70,6 +71,13 @@ int main(int argc, char ** argv)
           {
             RCLCPP_INFO(controller_manager->get_logger(), "CPU affinity set to core %d", cpu);
           }
+#else
+          // Thread-to-core pinning (cpu_set_t, pthread_setaffinity_np) is Linux-only.
+          (void)cpu;
+          RCLCPP_WARN(
+            controller_manager->get_logger(),
+            "CPU affinity not supported on this platform (non-Linux); 'cpu_affinity' ignored");
+#endif
         }
       }
 
@@ -96,7 +104,13 @@ int main(int argc, char ** argv)
 
       struct sched_param param;
       param.sched_priority = controller_manager->get_parameter_or<int>("thread_priority", 70);
-      if (sched_setscheduler(0, SCHED_FIFO, &param) == -1)
+#ifdef __linux__
+      const bool sched_failed = (sched_setscheduler(0, SCHED_FIFO, &param) == -1);
+#else
+      // sched_setscheduler is Linux-only; set the calling thread's policy instead.
+      const bool sched_failed = (pthread_setschedparam(pthread_self(), SCHED_FIFO, &param) != 0);
+#endif
+      if (sched_failed)
       {
         RCLCPP_ERROR(controller_manager->get_logger(), "setscheduler error");
         RCLCPP_ERROR(controller_manager->get_logger(), strerror(errno));
