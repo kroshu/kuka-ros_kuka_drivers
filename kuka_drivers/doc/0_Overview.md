@@ -31,6 +31,8 @@ was implemented that uses the `controller_manager` and all other tools of
 
 This change does not influence the API of the `ros2_control` framework, the real-time dataflow can be accessed by any controller.
 
+Following the ros2_control hardware-interface examples, the RSI hardware interface uses the name-based `get_command`, `set_command`, `get_state`, and `set_state` convenience methods. These methods internally use `wait_until_set=true` for setters and `wait_until_get=true` for getters. Access can therefore block while waiting for an interface lock.
+
 ### Non-real-time interface
 
 The startup procedure for any system in ROS can be defined using a launch file, that can start multiple processes. By default, starting the control node with a hardware interface and controllers configured immediately starts external control. This behaviour has a few drawbacks:
