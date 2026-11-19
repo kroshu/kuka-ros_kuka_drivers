@@ -1,0 +1,5 @@
+kuka_krmsgnet_bridge:
+  ros__parameters:
+    bind_address: "0.0.0.0"
+    port: 65000
+    receive_buffer_size: 4096

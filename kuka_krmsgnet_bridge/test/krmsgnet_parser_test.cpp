@@ -1,0 +1,124 @@
+// Copyright 2026 KUKA Hungaria Kft.
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//     http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
+#include <gtest/gtest.h>
+
+#include <string>
+#include <variant>
+
+#include "kuka_krmsgnet_bridge/krmsgnet_parser.hpp"
+
+namespace
+{
+
+using kuka_krmsgnet_bridge::KRMsgNetEvent;
+using kuka_krmsgnet_bridge::KRMsgNetParser;
+using kuka_krmsgnet_bridge::ParseError;
+
+TEST(KRMsgNetParserTest, ParsesCapturedLifesignPacket)
+{
+  const auto result = KRMsgNetParser::parse(
+    "KRMSGNET; \"Controller-1\"; 11/19/2026 09:13:09; KRMSGNET; Lifesign; 6; EVENT; Add");
+
+  ASSERT_TRUE(std::holds_alternative<KRMsgNetEvent>(result))
+    << std::get<ParseError>(result);
+  const auto & msg = std::get<KRMsgNetEvent>(result);
+  EXPECT_EQ(msg.controller_hostname, "KRMSGNET");
+  EXPECT_EQ(msg.robot_name, "Controller-1");
+  EXPECT_EQ(msg.source_time, "11/19/2026 09:13:09");
+  EXPECT_EQ(msg.module_name, "KRMSGNET");
+  EXPECT_EQ(msg.message_text, "Lifesign");
+  EXPECT_EQ(msg.message_number, 6);
+  EXPECT_EQ(msg.message_type, KRMsgNetEvent::MESSAGE_TYPE_EVENT);
+  EXPECT_EQ(msg.event_type, KRMsgNetEvent::EVENT_ADD);
+}
+
+TEST(KRMsgNetParserTest, ParsesDelimiterInsideLocalizedMessage)
+{
+  const auto result = KRMsgNetParser::parse(
+    "host; robot; time; module; first; second message; 42; STATE; Remove");
+
+  ASSERT_TRUE(std::holds_alternative<KRMsgNetEvent>(result))
+    << std::get<ParseError>(result);
+  const auto & msg = std::get<KRMsgNetEvent>(result);
+  EXPECT_EQ(msg.message_text, "first; second message");
+  EXPECT_EQ(msg.message_number, 42);
+  EXPECT_EQ(msg.event_type, KRMsgNetEvent::EVENT_REMOVE);
+}
+
+TEST(KRMsgNetParserTest, TrimsNulTerminatedPacket)
+{
+  std::string payload =
+    "host; robot; time; module; text; 1; INFO; GetAllMessages";
+  payload.push_back('\0');
+  payload += "ignored";
+  const auto result = KRMsgNetParser::parse(payload);
+
+  ASSERT_TRUE(std::holds_alternative<KRMsgNetEvent>(result))
+    << std::get<ParseError>(result);
+  const auto & msg = std::get<KRMsgNetEvent>(result);
+  EXPECT_EQ(msg.event_type, KRMsgNetEvent::EVENT_GET_ALL);
+}
+
+TEST(KRMsgNetParserTest, RejectsMalformedValues)
+{
+  EXPECT_TRUE(std::holds_alternative<ParseError>(
+    KRMsgNetParser::parse(
+      "host; robot; time; module; text; -1; EVENT; Add")));
+  EXPECT_TRUE(std::holds_alternative<ParseError>(
+    KRMsgNetParser::parse(
+      "host; robot; time; module; text; 2147483648; EVENT; Add")));
+  EXPECT_TRUE(std::holds_alternative<ParseError>(
+    KRMsgNetParser::parse(
+      "host; robot; time; module; text; 1; EVENT; Unknown")));
+}
+
+TEST(KRMsgNetParserTest, RejectsMalformedPayloads)
+{
+  EXPECT_TRUE(std::holds_alternative<ParseError>(
+    KRMsgNetParser::parse("host; robot; time")));
+}
+
+TEST(KRMsgNetParserTest, AllowsEmptyTextFields)
+{
+  const auto result = KRMsgNetParser::parse(
+    "; ; ; ; ; 1; EVENT; Add");
+
+  ASSERT_TRUE(std::holds_alternative<KRMsgNetEvent>(result));
+  const auto & msg = std::get<KRMsgNetEvent>(result);
+  EXPECT_TRUE(msg.controller_hostname.empty());
+  EXPECT_TRUE(msg.robot_name.empty());
+  EXPECT_TRUE(msg.source_time.empty());
+  EXPECT_TRUE(msg.module_name.empty());
+  EXPECT_TRUE(msg.message_text.empty());
+}
+
+TEST(KRMsgNetParserTest, RemovesWrappingDoubleQuotesFromAllFields)
+{
+  const auto result = KRMsgNetParser::parse(
+    "\"host\"; \"robot\"; \"time\"; \"module\"; \"message's text\"; \"1\"; \"EVENT\"; \"Add\"");
+
+  ASSERT_TRUE(std::holds_alternative<KRMsgNetEvent>(result));
+  const auto & msg = std::get<KRMsgNetEvent>(result);
+  EXPECT_EQ(msg.controller_hostname, "host");
+  EXPECT_EQ(msg.robot_name, "robot");
+  EXPECT_EQ(msg.source_time, "time");
+  EXPECT_EQ(msg.module_name, "module");
+  EXPECT_EQ(msg.message_text, "message's text");
+  EXPECT_EQ(msg.message_number, 1);
+  EXPECT_EQ(msg.message_type, KRMsgNetEvent::MESSAGE_TYPE_EVENT);
+  EXPECT_EQ(msg.event_type, KRMsgNetEvent::EVENT_ADD);
+}
+
+}  // namespace

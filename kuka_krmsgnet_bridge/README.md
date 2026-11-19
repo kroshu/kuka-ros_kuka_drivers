@@ -1,0 +1,54 @@
+# KRMsgNet bridge
+
+This package receives KRMsgNet UDP messages from a KUKA controller and publishes them as
+`kuka_driver_interfaces/msg/KRMsgNetEvent` ROS 2 messages.
+
+## KRMsgNet configuration
+
+The KRMsgNet sender must use this exact default message format:
+
+```text
+%HostName%; %Robname%; %MessageTime:MM/dd/yyyy HH:mm:ss%; %ModuleName%; %LocaleMessage%; %MessageNo%; %MessageType%; %EventType%
+```
+
+The parser is intentionally limited to this format. Custom message formats are not supported.
+
+## Usage
+
+Build the workspace and source its environment, then start the bridge:
+
+```bash
+ros2 launch kuka_krmsgnet_bridge kuka_krmsgnet_bridge.launch.py
+```
+
+Received events are published on:
+
+```text
+/kuka_krmsgnet_bridge/events
+```
+
+Inspect events with:
+
+```bash
+ros2 topic echo /kuka_krmsgnet_bridge/events
+```
+
+## Parameters
+
+The default configuration is available in `config/kuka_krmsgnet_bridge.yaml`.
+
+| Parameter | Default | Description |
+| --- | ---: | --- |
+| `bind_address` | `"0.0.0.0"` | Local network address on which UDP messages are received. |
+| `port` | `65000` | UDP port used by the KRMsgNet sender. |
+| `receive_buffer_size` | `4096` | Maximum UDP payload size accepted by the receiver. |
+
+To use another parameter file:
+
+```bash
+ros2 launch kuka_krmsgnet_bridge kuka_krmsgnet_bridge.launch.py \
+  config:=/path/to/kuka_krmsgnet_bridge.yaml
+```
+
+The KRMsgNet sender's remote ip and port must match the ROS 2 host and configured
+`port`.

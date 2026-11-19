@@ -24,6 +24,7 @@ rosidl_generate_interfaces(${PROJECT_NAME}
   "msg/FRIState.msg"
   "msg/FRIStateArray.msg"
   "msg/HardwareEvent.msg"
+  "msg/KRMsgNetEvent.msg"
   "msg/KssStatus.msg"
   "msg/KssStatusArray.msg"
 )
