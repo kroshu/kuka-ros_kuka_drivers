@@ -22,6 +22,7 @@
 #include "rclcpp/rclcpp.hpp"
 
 #include "kuka_krmsgnet_bridge/krmsgnet_parser.hpp"
+#include "kuka_krmsgnet_bridge/message_deduplicator.hpp"
 #include "kuka_krmsgnet_bridge/udp_receiver.hpp"
 
 namespace kuka_krmsgnet_bridge
@@ -38,6 +39,7 @@ private:
   void handle_receive_error(const std::string & error);
 
   rclcpp::Publisher<kuka_driver_interfaces::msg::KRMsgNetEvent>::SharedPtr publisher_;
+  MessageDeduplicator deduplicator_;
   std::optional<UdpReceiver> receiver_;
 };
 

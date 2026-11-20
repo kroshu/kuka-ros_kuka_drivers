@@ -76,7 +76,19 @@ void KRMsgNetBridgeNode::handle_payload(const UdpPayload & payload)
     return;
   }
 
-  publisher_->publish(std::move(std::get<KRMsgNetEventPtr>(result)));
+  auto & msgPtr = std::get<KRMsgNetEventPtr>(result);
+
+  if (!deduplicator_.accept(
+      msgPtr->controller_hostname, msgPtr->message_number, msgPtr->event_type))
+  {
+    RCLCPP_DEBUG(
+      get_logger(), "Dropped duplicate KRMsgNet message %d from %s (event type %u)",
+      msgPtr->message_number, msgPtr->controller_hostname.c_str(),
+      static_cast<unsigned int>(msgPtr->event_type));
+    return;
+  }
+
+  publisher_->publish(std::move(msgPtr));
 }
 
 void KRMsgNetBridgeNode::handle_receive_error(const std::string & error)
