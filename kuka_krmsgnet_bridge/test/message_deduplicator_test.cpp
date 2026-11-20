@@ -24,36 +24,38 @@ using kuka_krmsgnet_bridge::MessageDeduplicator;
 TEST(MessageDeduplicatorTest, AcceptsFirstKeyAndRejectsRepeats)
 {
   MessageDeduplicator filter;
-  EXPECT_TRUE(filter.accept("host", 1, 0));
-  EXPECT_FALSE(filter.accept("host", 1, 0));
-  EXPECT_FALSE(filter.accept("host", 1, 0));
+  EXPECT_TRUE(filter.accept("host", "robot", 1, 0));
+  EXPECT_FALSE(filter.accept("host", "robot", 1, 0));
+  EXPECT_FALSE(filter.accept("host", "robot", 1, 0));
 }
 
-TEST(MessageDeduplicatorTest, DistinguishesControllerNumberAndEventType)
+TEST(MessageDeduplicatorTest, DistinguishesControllerRobotNumberAndEventType)
 {
   MessageDeduplicator filter;
-  EXPECT_TRUE(filter.accept("host", 1, 0));
-  EXPECT_TRUE(filter.accept("other", 1, 0));
-  EXPECT_TRUE(filter.accept("host", 2, 0));
-  EXPECT_TRUE(filter.accept("host", 1, 1));
-  EXPECT_FALSE(filter.accept("other", 1, 0));
-  EXPECT_FALSE(filter.accept("host", 2, 0));
-  EXPECT_FALSE(filter.accept("host", 1, 1));
+  EXPECT_TRUE(filter.accept("host", "robot", 1, 0));
+  EXPECT_TRUE(filter.accept("other", "robot", 1, 0));
+  EXPECT_TRUE(filter.accept("host", "other", 1, 0));
+  EXPECT_TRUE(filter.accept("host", "robot", 2, 0));
+  EXPECT_TRUE(filter.accept("host", "robot", 1, 1));
+  EXPECT_FALSE(filter.accept("other", "robot", 1, 0));
+  EXPECT_FALSE(filter.accept("host", "other", 1, 0));
+  EXPECT_FALSE(filter.accept("host", "robot", 2, 0));
+  EXPECT_FALSE(filter.accept("host", "robot", 1, 1));
 }
 
 TEST(MessageDeduplicatorTest, EvictsOldestAfter100KeysWithoutRefreshingDuplicates)
 {
   MessageDeduplicator filter;
   for (std::int32_t number = 1; number <= 100; ++number) {
-    ASSERT_TRUE(filter.accept("host", number, 0)) << number;
+    ASSERT_TRUE(filter.accept("host", "robot", number, 0)) << number;
   }
 
-  EXPECT_FALSE(filter.accept("host", 1, 0));
-  EXPECT_TRUE(filter.accept("host", 101, 0));
-  EXPECT_FALSE(filter.accept("host", 2, 0));
-  EXPECT_TRUE(filter.accept("host", 1, 0));
-  EXPECT_TRUE(filter.accept("host", 2, 0));
-  EXPECT_FALSE(filter.accept("host", 101, 0));
+  EXPECT_FALSE(filter.accept("host", "robot", 1, 0));
+  EXPECT_TRUE(filter.accept("host", "robot", 101, 0));
+  EXPECT_FALSE(filter.accept("host", "robot", 2, 0));
+  EXPECT_TRUE(filter.accept("host", "robot", 1, 0));
+  EXPECT_TRUE(filter.accept("host", "robot", 2, 0));
+  EXPECT_FALSE(filter.accept("host", "robot", 101, 0));
 }
 
 }  // namespace

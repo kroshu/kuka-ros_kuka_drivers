@@ -27,10 +27,12 @@ namespace kuka_krmsgnet_bridge
 class MessageDeduplicator
 {
 public:
-  bool accept(const std::string & controller, std::int32_t number, std::uint8_t event_type);
+  bool accept(
+    const std::string & controller, const std::string & robot, std::int32_t number,
+    std::uint8_t event_type);
 
 private:
-  using Key = std::tuple<std::string, std::int32_t, std::uint8_t>;
+  using Key = std::tuple<std::string, std::string, std::int32_t, std::uint8_t>;
   static constexpr std::size_t CAPACITY = 100;
   std::deque<Key> history_;
 };

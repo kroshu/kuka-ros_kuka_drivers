@@ -79,7 +79,8 @@ void KRMsgNetBridgeNode::handle_payload(const UdpPayload & payload)
   auto & msgPtr = std::get<KRMsgNetEventPtr>(result);
 
   if (!deduplicator_.accept(
-      msgPtr->controller_hostname, msgPtr->message_number, msgPtr->event_type))
+      msgPtr->controller_hostname, msgPtr->robot_name, msgPtr->message_number,
+      msgPtr->event_type))
   {
     RCLCPP_DEBUG(
       get_logger(), "Dropped duplicate KRMsgNet message %d from %s (event type %u)",

@@ -41,7 +41,8 @@ Received events are published on:
 ```
 
 The bridge publishes only the first event for each combination of controller hostname,
-message number, and event type in its history of the 100 most recently accepted keys.
+robot name, message number, and event type in its history of the 100 most recently
+accepted keys.
 
 Inspect events with:
 

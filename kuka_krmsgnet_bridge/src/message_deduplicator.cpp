@@ -20,9 +20,10 @@ namespace kuka_krmsgnet_bridge
 {
 
 bool MessageDeduplicator::accept(
-  const std::string & controller, std::int32_t number, std::uint8_t event_type)
+  const std::string & controller, const std::string & robot, std::int32_t number,
+  std::uint8_t event_type)
 {
-  const Key key{controller, number, event_type};
+  const Key key{controller, robot, number, event_type};
   if (std::find(history_.begin(), history_.end(), key) != history_.end()) {
     return false;
   }
