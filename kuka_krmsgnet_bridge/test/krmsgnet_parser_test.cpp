@@ -22,7 +22,8 @@
 namespace
 {
 
-using kuka_krmsgnet_bridge::KRMsgNetEvent;
+using kuka_driver_interfaces::msg::KRMsgNetEvent;
+using kuka_krmsgnet_bridge::KRMsgNetEventPtr;
 using kuka_krmsgnet_bridge::KRMsgNetParser;
 using kuka_krmsgnet_bridge::ParseError;
 
@@ -31,17 +32,18 @@ TEST(KRMsgNetParserTest, ParsesCapturedLifesignPacket)
   const auto result = KRMsgNetParser::parse(
     "KRMSGNET; \"Controller-1\"; 11/19/2026 09:13:09; KRMSGNET; Lifesign; 6; EVENT; Add");
 
-  ASSERT_TRUE(std::holds_alternative<KRMsgNetEvent>(result))
+  ASSERT_TRUE(std::holds_alternative<KRMsgNetEventPtr>(result))
     << std::get<ParseError>(result);
-  const auto & msg = std::get<KRMsgNetEvent>(result);
-  EXPECT_EQ(msg.controller_hostname, "KRMSGNET");
-  EXPECT_EQ(msg.robot_name, "Controller-1");
-  EXPECT_EQ(msg.source_time, "11/19/2026 09:13:09");
-  EXPECT_EQ(msg.module_name, "KRMSGNET");
-  EXPECT_EQ(msg.message_text, "Lifesign");
-  EXPECT_EQ(msg.message_number, 6);
-  EXPECT_EQ(msg.message_type, KRMsgNetEvent::MESSAGE_TYPE_EVENT);
-  EXPECT_EQ(msg.event_type, KRMsgNetEvent::EVENT_ADD);
+  const auto & msgPtr = std::get<KRMsgNetEventPtr>(result);
+  ASSERT_NE(msgPtr, nullptr);
+  EXPECT_EQ(msgPtr->controller_hostname, "KRMSGNET");
+  EXPECT_EQ(msgPtr->robot_name, "Controller-1");
+  EXPECT_EQ(msgPtr->source_time, "11/19/2026 09:13:09");
+  EXPECT_EQ(msgPtr->module_name, "KRMSGNET");
+  EXPECT_EQ(msgPtr->message_text, "Lifesign");
+  EXPECT_EQ(msgPtr->message_number, 6);
+  EXPECT_EQ(msgPtr->message_type, KRMsgNetEvent::MESSAGE_TYPE_EVENT);
+  EXPECT_EQ(msgPtr->event_type, KRMsgNetEvent::EVENT_ADD);
 }
 
 TEST(KRMsgNetParserTest, ParsesDelimiterInsideLocalizedMessage)
@@ -49,12 +51,13 @@ TEST(KRMsgNetParserTest, ParsesDelimiterInsideLocalizedMessage)
   const auto result = KRMsgNetParser::parse(
     "host; robot; time; module; first; second message; 42; STATE; Remove");
 
-  ASSERT_TRUE(std::holds_alternative<KRMsgNetEvent>(result))
+  ASSERT_TRUE(std::holds_alternative<KRMsgNetEventPtr>(result))
     << std::get<ParseError>(result);
-  const auto & msg = std::get<KRMsgNetEvent>(result);
-  EXPECT_EQ(msg.message_text, "first; second message");
-  EXPECT_EQ(msg.message_number, 42);
-  EXPECT_EQ(msg.event_type, KRMsgNetEvent::EVENT_REMOVE);
+  const auto & msgPtr = std::get<KRMsgNetEventPtr>(result);
+  ASSERT_NE(msgPtr, nullptr);
+  EXPECT_EQ(msgPtr->message_text, "first; second message");
+  EXPECT_EQ(msgPtr->message_number, 42);
+  EXPECT_EQ(msgPtr->event_type, KRMsgNetEvent::EVENT_REMOVE);
 }
 
 TEST(KRMsgNetParserTest, TrimsNulTerminatedPacket)
@@ -65,10 +68,11 @@ TEST(KRMsgNetParserTest, TrimsNulTerminatedPacket)
   payload += "ignored";
   const auto result = KRMsgNetParser::parse(payload);
 
-  ASSERT_TRUE(std::holds_alternative<KRMsgNetEvent>(result))
+  ASSERT_TRUE(std::holds_alternative<KRMsgNetEventPtr>(result))
     << std::get<ParseError>(result);
-  const auto & msg = std::get<KRMsgNetEvent>(result);
-  EXPECT_EQ(msg.event_type, KRMsgNetEvent::EVENT_GET_ALL);
+  const auto & msgPtr = std::get<KRMsgNetEventPtr>(result);
+  ASSERT_NE(msgPtr, nullptr);
+  EXPECT_EQ(msgPtr->event_type, KRMsgNetEvent::EVENT_GET_ALL);
 }
 
 TEST(KRMsgNetParserTest, RejectsMalformedValues)
@@ -95,13 +99,14 @@ TEST(KRMsgNetParserTest, AllowsEmptyTextFields)
   const auto result = KRMsgNetParser::parse(
     "; ; ; ; ; 1; EVENT; Add");
 
-  ASSERT_TRUE(std::holds_alternative<KRMsgNetEvent>(result));
-  const auto & msg = std::get<KRMsgNetEvent>(result);
-  EXPECT_TRUE(msg.controller_hostname.empty());
-  EXPECT_TRUE(msg.robot_name.empty());
-  EXPECT_TRUE(msg.source_time.empty());
-  EXPECT_TRUE(msg.module_name.empty());
-  EXPECT_TRUE(msg.message_text.empty());
+  ASSERT_TRUE(std::holds_alternative<KRMsgNetEventPtr>(result));
+  const auto & msgPtr = std::get<KRMsgNetEventPtr>(result);
+  ASSERT_NE(msgPtr, nullptr);
+  EXPECT_TRUE(msgPtr->controller_hostname.empty());
+  EXPECT_TRUE(msgPtr->robot_name.empty());
+  EXPECT_TRUE(msgPtr->source_time.empty());
+  EXPECT_TRUE(msgPtr->module_name.empty());
+  EXPECT_TRUE(msgPtr->message_text.empty());
 }
 
 TEST(KRMsgNetParserTest, RemovesWrappingDoubleQuotesFromAllFields)
@@ -109,16 +114,17 @@ TEST(KRMsgNetParserTest, RemovesWrappingDoubleQuotesFromAllFields)
   const auto result = KRMsgNetParser::parse(
     "\"host\"; \"robot\"; \"time\"; \"module\"; \"message's text\"; \"1\"; \"EVENT\"; \"Add\"");
 
-  ASSERT_TRUE(std::holds_alternative<KRMsgNetEvent>(result));
-  const auto & msg = std::get<KRMsgNetEvent>(result);
-  EXPECT_EQ(msg.controller_hostname, "host");
-  EXPECT_EQ(msg.robot_name, "robot");
-  EXPECT_EQ(msg.source_time, "time");
-  EXPECT_EQ(msg.module_name, "module");
-  EXPECT_EQ(msg.message_text, "message's text");
-  EXPECT_EQ(msg.message_number, 1);
-  EXPECT_EQ(msg.message_type, KRMsgNetEvent::MESSAGE_TYPE_EVENT);
-  EXPECT_EQ(msg.event_type, KRMsgNetEvent::EVENT_ADD);
+  ASSERT_TRUE(std::holds_alternative<KRMsgNetEventPtr>(result));
+  const auto & msgPtr = std::get<KRMsgNetEventPtr>(result);
+  ASSERT_NE(msgPtr, nullptr);
+  EXPECT_EQ(msgPtr->controller_hostname, "host");
+  EXPECT_EQ(msgPtr->robot_name, "robot");
+  EXPECT_EQ(msgPtr->source_time, "time");
+  EXPECT_EQ(msgPtr->module_name, "module");
+  EXPECT_EQ(msgPtr->message_text, "message's text");
+  EXPECT_EQ(msgPtr->message_number, 1);
+  EXPECT_EQ(msgPtr->message_type, KRMsgNetEvent::MESSAGE_TYPE_EVENT);
+  EXPECT_EQ(msgPtr->event_type, KRMsgNetEvent::EVENT_ADD);
 }
 
 }  // namespace

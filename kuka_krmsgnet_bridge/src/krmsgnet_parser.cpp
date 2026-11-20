@@ -20,6 +20,8 @@
 
 namespace kuka_krmsgnet_bridge
 {
+using kuka_driver_interfaces::msg::KRMsgNetEvent;
+
 namespace
 {
 
@@ -149,15 +151,15 @@ ParseResult KRMsgNetParser::parse(std::string_view payload)
     return ParseError("EventType is not Add, Remove, or GetAllMessages");
   }
 
-  KRMsgNetEvent msg;
-  msg.controller_hostname = (*fields)[0];
-  msg.robot_name = (*fields)[1];
-  msg.source_time = (*fields)[2];
-  msg.module_name = (*fields)[3];
-  msg.message_text = (*fields)[4];
-  msg.message_number = message_number;
-  msg.message_type = message_type;
-  msg.event_type = event_type;
+  auto msg = std::make_unique<KRMsgNetEvent>();
+  msg->controller_hostname = (*fields)[0];
+  msg->robot_name = (*fields)[1];
+  msg->source_time = (*fields)[2];
+  msg->module_name = (*fields)[3];
+  msg->message_text = (*fields)[4];
+  msg->message_number = message_number;
+  msg->message_type = message_type;
+  msg->event_type = event_type;
 
   return msg;
 }

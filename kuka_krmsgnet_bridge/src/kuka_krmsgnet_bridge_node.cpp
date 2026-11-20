@@ -16,6 +16,7 @@
 
 #include <limits>
 #include <stdexcept>
+#include <utility>
 
 #include "rclcpp_components/register_node_macro.hpp"
 
@@ -38,7 +39,7 @@ KRMsgNetBridgeNode::KRMsgNetBridgeNode(const rclcpp::NodeOptions & options)
     throw std::invalid_argument("receive_buffer_size must be between 1 and 65507");
   }
   const auto receive_buffer_size_u = static_cast<size_t>(receive_buffer_size);
-  publisher_ = create_publisher<KRMsgNetEvent>(
+  publisher_ = create_publisher<kuka_driver_interfaces::msg::KRMsgNetEvent>(
     "~/events", rclcpp::QoS(rclcpp::KeepLast(100)).reliable().durability_volatile());
   receiver_.emplace(bind_address, port_u16, receive_buffer_size_u);
 
@@ -65,7 +66,7 @@ void KRMsgNetBridgeNode::handle_payload(const UdpPayload & payload)
     return;
   }
 
-  const auto result = KRMsgNetParser::parse(payload.payload);
+  auto result = KRMsgNetParser::parse(payload.payload);
   if (std::holds_alternative<ParseError>(result)) {
     const auto & error = std::get<ParseError>(result);
     RCLCPP_WARN_THROTTLE(
@@ -75,7 +76,7 @@ void KRMsgNetBridgeNode::handle_payload(const UdpPayload & payload)
     return;
   }
 
-  publisher_->publish(std::get<KRMsgNetEvent>(result));
+  publisher_->publish(std::move(std::get<KRMsgNetEventPtr>(result)));
 }
 
 void KRMsgNetBridgeNode::handle_receive_error(const std::string & error)

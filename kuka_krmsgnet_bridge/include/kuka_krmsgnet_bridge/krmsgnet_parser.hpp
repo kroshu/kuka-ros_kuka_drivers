@@ -15,6 +15,7 @@
 #ifndef KRMSGNET_BRIDGE__KRMSGNET_PARSER_HPP_
 #define KRMSGNET_BRIDGE__KRMSGNET_PARSER_HPP_
 
+#include <memory>
 #include <string>
 #include <string_view>
 #include <variant>
@@ -24,9 +25,9 @@
 namespace kuka_krmsgnet_bridge
 {
 
-using KRMsgNetEvent = kuka_driver_interfaces::msg::KRMsgNetEvent;
+using KRMsgNetEventPtr = std::unique_ptr<kuka_driver_interfaces::msg::KRMsgNetEvent>;
 using ParseError = std::string;
-using ParseResult = std::variant<KRMsgNetEvent, ParseError>;
+using ParseResult = std::variant<KRMsgNetEventPtr, ParseError>;
 
 class KRMsgNetParser
 {
