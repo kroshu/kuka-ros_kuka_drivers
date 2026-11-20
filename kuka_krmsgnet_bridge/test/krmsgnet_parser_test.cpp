@@ -38,18 +38,19 @@ TEST(KRMsgNetParserTest, ParsesCapturedLifesignPacket)
   ASSERT_NE(msgPtr, nullptr);
   EXPECT_EQ(msgPtr->controller_hostname, "KRMSGNET");
   EXPECT_EQ(msgPtr->robot_name, "Controller-1");
-  EXPECT_EQ(msgPtr->source_time, "11/19/2026 09:13:09");
   EXPECT_EQ(msgPtr->module_name, "KRMSGNET");
   EXPECT_EQ(msgPtr->message_text, "Lifesign");
   EXPECT_EQ(msgPtr->message_number, 6);
   EXPECT_EQ(msgPtr->message_type, KRMsgNetEvent::MESSAGE_TYPE_EVENT);
   EXPECT_EQ(msgPtr->event_type, KRMsgNetEvent::EVENT_ADD);
+  EXPECT_EQ(msgPtr->source_stamp.sec, 1795079589);
+  EXPECT_EQ(msgPtr->source_stamp.nanosec, 0U);
 }
 
 TEST(KRMsgNetParserTest, ParsesDelimiterInsideLocalizedMessage)
 {
   const auto result = KRMsgNetParser::parse(
-    "host; robot; time; module; first; second message; 42; STATE; Remove");
+    "host; robot; 01/01/2026 00:00:00; module; first; second message; 42; STATE; Remove");
 
   ASSERT_TRUE(std::holds_alternative<KRMsgNetEventPtr>(result))
     << std::get<ParseError>(result);
@@ -63,7 +64,7 @@ TEST(KRMsgNetParserTest, ParsesDelimiterInsideLocalizedMessage)
 TEST(KRMsgNetParserTest, TrimsNulTerminatedPacket)
 {
   std::string payload =
-    "host; robot; time; module; text; 1; INFO; GetAllMessages";
+    "host; robot; 01/01/2026 00:00:00; module; text; 1; INFO; GetAllMessages";
   payload.push_back('\0');
   payload += "ignored";
   const auto result = KRMsgNetParser::parse(payload);
@@ -97,34 +98,54 @@ TEST(KRMsgNetParserTest, RejectsMalformedPayloads)
 TEST(KRMsgNetParserTest, AllowsEmptyTextFields)
 {
   const auto result = KRMsgNetParser::parse(
-    "; ; ; ; ; 1; EVENT; Add");
+    "; ; 01/01/2026 00:00:00; ; ; 1; EVENT; Add");
 
   ASSERT_TRUE(std::holds_alternative<KRMsgNetEventPtr>(result));
   const auto & msgPtr = std::get<KRMsgNetEventPtr>(result);
   ASSERT_NE(msgPtr, nullptr);
   EXPECT_TRUE(msgPtr->controller_hostname.empty());
   EXPECT_TRUE(msgPtr->robot_name.empty());
-  EXPECT_TRUE(msgPtr->source_time.empty());
   EXPECT_TRUE(msgPtr->module_name.empty());
   EXPECT_TRUE(msgPtr->message_text.empty());
+  EXPECT_EQ(msgPtr->source_stamp.sec, 1767225600);
 }
 
 TEST(KRMsgNetParserTest, RemovesWrappingDoubleQuotesFromAllFields)
 {
   const auto result = KRMsgNetParser::parse(
-    "\"host\"; \"robot\"; \"time\"; \"module\"; \"message's text\"; \"1\"; \"EVENT\"; \"Add\"");
+    "\"host\"; \"robot\"; \"01/01/2026 00:00:00\"; \"module\"; "
+    "\"message's text\"; \"1\"; \"EVENT\"; \"Add\"");
 
   ASSERT_TRUE(std::holds_alternative<KRMsgNetEventPtr>(result));
   const auto & msgPtr = std::get<KRMsgNetEventPtr>(result);
   ASSERT_NE(msgPtr, nullptr);
   EXPECT_EQ(msgPtr->controller_hostname, "host");
   EXPECT_EQ(msgPtr->robot_name, "robot");
-  EXPECT_EQ(msgPtr->source_time, "time");
   EXPECT_EQ(msgPtr->module_name, "module");
   EXPECT_EQ(msgPtr->message_text, "message's text");
   EXPECT_EQ(msgPtr->message_number, 1);
   EXPECT_EQ(msgPtr->message_type, KRMsgNetEvent::MESSAGE_TYPE_EVENT);
   EXPECT_EQ(msgPtr->event_type, KRMsgNetEvent::EVENT_ADD);
+}
+
+TEST(KRMsgNetParserTest, ParsesUtcTimesAcrossLeapDay)
+{
+  const auto result = KRMsgNetParser::parse(
+    "host; robot; 02/29/2024 23:59:59; module; text; 1; EVENT; Add");
+
+  ASSERT_TRUE(std::holds_alternative<KRMsgNetEventPtr>(result))
+    << std::get<ParseError>(result);
+  const auto & msgPtr = std::get<KRMsgNetEventPtr>(result);
+  ASSERT_NE(msgPtr, nullptr);
+  EXPECT_EQ(msgPtr->source_stamp.sec, 1709251199);
+}
+
+TEST(KRMsgNetParserTest, RejectsMalformedSourceTime)
+{
+  const auto result = KRMsgNetParser::parse(
+    "host; robot; 02/xx/2023 12:00:00; module; text; 1; EVENT; Add");
+
+  EXPECT_TRUE(std::holds_alternative<ParseError>(result));
 }
 
 }  // namespace

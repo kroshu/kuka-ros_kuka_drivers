@@ -16,6 +16,9 @@
 
 #include <array>
 #include <charconv>
+#include <cstdint>
+#include <ctime>
+#include <limits>
 #include <optional>
 
 namespace kuka_krmsgnet_bridge
@@ -26,6 +29,23 @@ namespace
 {
 
 constexpr std::string_view SEPARATOR = "; ";
+
+std::optional<int32_t> parse_integer(std::string_view value)
+{
+  if (value.empty())
+  {
+    return std::nullopt;
+  }
+
+  int32_t result = 0;
+  const auto [ptr, error] =
+    std::from_chars(value.data(), value.data() + value.size(), result);
+  if (error != std::errc{} || ptr != value.data() + value.size())
+  {
+    return std::nullopt;
+  }
+  return result;
+}
 
 std::string normalize_value(std::string_view value)
 {
@@ -41,6 +61,51 @@ std::string normalize_value(std::string_view value)
     value = value.substr(1, value.size() - 2);
   }
   return std::string(value);
+}
+
+std::optional<int32_t> parse_source_time(std::string_view value)
+{
+  // Validate format: MM/dd/yyyy HH:mm:ss
+  constexpr size_t expected_size = 19;
+  if (
+    value.size() != expected_size ||
+    value[2] != '/' || value[5] != '/' || value[10] != ' ' ||
+    value[13] != ':' || value[16] != ':')
+  {
+    return std::nullopt;
+  }
+
+  const auto month = parse_integer(value.substr(0, 2));
+  const auto day = parse_integer(value.substr(3, 2));
+  const auto year = parse_integer(value.substr(6, 4));
+  const auto hour = parse_integer(value.substr(11, 2));
+  const auto minute = parse_integer(value.substr(14, 2));
+  const auto second = parse_integer(value.substr(17, 2));
+  if (!month || !day || !year || !hour || !minute || !second)
+  {
+    return std::nullopt;
+  }
+
+  std::tm utc_time{};
+  utc_time.tm_year = *year - 1900;
+  utc_time.tm_mon = *month - 1;
+  utc_time.tm_mday = *day;
+  utc_time.tm_hour = *hour;
+  utc_time.tm_min = *minute;
+  utc_time.tm_sec = *second;
+
+#ifdef _WIN32
+  const auto unix_time = _mkgmtime(&utc_time);
+#else
+  const auto unix_time = timegm(&utc_time);
+#endif
+
+  const auto unix_seconds = static_cast<int64_t>(unix_time);
+  if (unix_seconds < 0 || unix_seconds > std::numeric_limits<int32_t>::max())
+  {
+    return std::nullopt;
+  }
+  return static_cast<int32_t>(unix_seconds);
 }
 
 std::optional<std::array<std::string, 8>> split_fields(std::string_view payload)
@@ -94,13 +159,15 @@ ParseResult KRMsgNetParser::parse(std::string_view payload)
     return ParseError("UDP payload does not match the KRMsgNet message format");
   }
 
+  const auto source_stamp = parse_source_time((*fields)[2]);
+  if (!source_stamp)
+  {
+    return ParseError("MessageTime is not a valid UTC MM/dd/yyyy HH:mm:ss timestamp");
+  }
+
   const auto & number_text = (*fields)[5];
-  int32_t message_number = 0;
-  const auto number_result =
-    std::from_chars(number_text.data(), number_text.data() + number_text.size(), message_number);
-  if (
-    number_result.ec != std::errc{} ||
-    number_result.ptr != number_text.data() + number_text.size() || message_number < 0)
+  const auto message_number = parse_integer(number_text);
+  if (!message_number || *message_number < 0)
   {
     return ParseError("MessageNo is not a valid non-negative int32");
   }
@@ -154,12 +221,13 @@ ParseResult KRMsgNetParser::parse(std::string_view payload)
   auto msg = std::make_unique<KRMsgNetEvent>();
   msg->controller_hostname = (*fields)[0];
   msg->robot_name = (*fields)[1];
-  msg->source_time = (*fields)[2];
   msg->module_name = (*fields)[3];
   msg->message_text = (*fields)[4];
-  msg->message_number = message_number;
+  msg->message_number = message_number.value();
   msg->message_type = message_type;
   msg->event_type = event_type;
+  msg->source_stamp.sec = *source_stamp;
+  msg->source_stamp.nanosec = 0;
 
   return msg;
 }

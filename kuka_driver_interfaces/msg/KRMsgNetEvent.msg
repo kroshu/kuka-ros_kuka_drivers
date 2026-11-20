@@ -17,4 +17,4 @@ string message_text
 int32 message_number
 uint8 message_type
 uint8 event_type
-string source_time
+builtin_interfaces/Time source_stamp
