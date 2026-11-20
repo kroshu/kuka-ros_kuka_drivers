@@ -94,18 +94,12 @@ std::optional<int32_t> parse_source_time(std::string_view value)
   utc_time.tm_min = *minute;
   utc_time.tm_sec = *second;
 
-#ifdef _WIN32
-  const auto unix_time = _mkgmtime(&utc_time);
-#else
   const auto unix_time = timegm(&utc_time);
-#endif
-
-  const auto unix_seconds = static_cast<int64_t>(unix_time);
-  if (unix_seconds < 0 || unix_seconds > std::numeric_limits<int32_t>::max())
+  if (unix_time < 0 || unix_time > std::numeric_limits<int32_t>::max())
   {
     return std::nullopt;
   }
-  return static_cast<int32_t>(unix_seconds);
+  return static_cast<int32_t>(unix_time);
 }
 
 std::optional<std::array<std::string, 8>> split_fields(std::string_view payload)

@@ -63,12 +63,12 @@ if(BUILD_TESTING)
   target_include_directories(krmsgnet_parser_test PRIVATE include)
   target_compile_features(krmsgnet_parser_test PRIVATE cxx_std_17)
 
-  ament_add_gtest(kuka_krmsgnet_bridge_test
-    test/kuka_krmsgnet_bridge_test.cpp
+  ament_add_gtest(udp_receiver_test
+    test/udp_receiver_test.cpp
     src/udp_receiver.cpp
   )
-  target_include_directories(kuka_krmsgnet_bridge_test PRIVATE include)
-  target_compile_features(kuka_krmsgnet_bridge_test PRIVATE cxx_std_17)
+  target_include_directories(udp_receiver_test PRIVATE include)
+  target_compile_features(udp_receiver_test PRIVATE cxx_std_17)
 endif()
 
 ament_export_dependencies(rclcpp rclcpp_components kuka_driver_interfaces)

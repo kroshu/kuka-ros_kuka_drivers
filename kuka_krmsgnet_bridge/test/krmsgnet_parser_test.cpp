@@ -80,13 +80,13 @@ TEST(KRMsgNetParserTest, RejectsMalformedValues)
 {
   EXPECT_TRUE(std::holds_alternative<ParseError>(
     KRMsgNetParser::parse(
-      "host; robot; time; module; text; -1; EVENT; Add")));
+      "host; robot; 01/01/2026 00:00:00; module; text; -1; EVENT; Add")));
   EXPECT_TRUE(std::holds_alternative<ParseError>(
     KRMsgNetParser::parse(
-      "host; robot; time; module; text; 2147483648; EVENT; Add")));
+      "host; robot; 01/01/2026 00:00:00; module; text; 2147483648; EVENT; Add")));
   EXPECT_TRUE(std::holds_alternative<ParseError>(
     KRMsgNetParser::parse(
-      "host; robot; time; module; text; 1; EVENT; Unknown")));
+      "host; robot; 01/01/2026 00:00:00; module; text; 1; EVENT; Unknown")));
 }
 
 TEST(KRMsgNetParserTest, RejectsMalformedPayloads)
