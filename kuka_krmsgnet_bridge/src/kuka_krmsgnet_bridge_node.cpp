@@ -26,30 +26,21 @@ namespace kuka_krmsgnet_bridge
 KRMsgNetBridgeNode::KRMsgNetBridgeNode(const rclcpp::NodeOptions & options)
 : rclcpp::Node("kuka_krmsgnet_bridge", options)
 {
-  const auto bind_address = declare_parameter<std::string>("bind_address", "0.0.0.0");
   const auto port = declare_parameter<int64_t>("port", 65000);
-  const auto receive_buffer_size =
-    declare_parameter<int64_t>("receive_buffer_size", 4096);
 
   if (port < 1 || port > std::numeric_limits<uint16_t>::max()) {
     throw std::invalid_argument("port must be between 1 and 65535");
   }
   const auto port_u16 = static_cast<unsigned short>(port);
-  if (receive_buffer_size < 1 || receive_buffer_size > 65507) {
-    throw std::invalid_argument("receive_buffer_size must be between 1 and 65507");
-  }
-  const auto receive_buffer_size_u = static_cast<size_t>(receive_buffer_size);
   publisher_ = create_publisher<kuka_driver_interfaces::msg::KRMsgNetEvent>(
     "~/events", rclcpp::QoS(rclcpp::KeepLast(100)).reliable().durability_volatile());
-  receiver_.emplace(bind_address, port_u16, receive_buffer_size_u);
+  receiver_.emplace(port_u16);
 
   receiver_->start(
-    [this](const UdpPayload & payload) {handle_payload(payload);},
+    [this](const UdpReceiver::Message & payload) {handle_payload(payload);},
     [this](const std::string & error) {handle_receive_error(error);});
 
-  RCLCPP_INFO(
-    get_logger(), "KRMsgNet UDP bridge listening on %s:%ld",
-    bind_address.c_str(), port);
+  RCLCPP_INFO(get_logger(), "KRMsgNet UDP bridge listening on port %ld", port);
 }
 
 KRMsgNetBridgeNode::~KRMsgNetBridgeNode()
@@ -57,22 +48,14 @@ KRMsgNetBridgeNode::~KRMsgNetBridgeNode()
   receiver_.reset();
 }
 
-void KRMsgNetBridgeNode::handle_payload(const UdpPayload & payload)
+void KRMsgNetBridgeNode::handle_payload(const UdpReceiver::Message & payload)
 {
-  if (payload.truncated) {
-    RCLCPP_WARN_THROTTLE(
-      get_logger(), *get_clock(), 1000,
-      "Dropped oversized UDP payload from %s", payload.source_address.c_str());
-    return;
-  }
-
-  auto result = KRMsgNetParser::parse(payload.payload);
+  auto result = KRMsgNetParser::parse(payload);
   if (std::holds_alternative<ParseError>(result)) {
     const auto & error = std::get<ParseError>(result);
     RCLCPP_WARN_THROTTLE(
       get_logger(), *get_clock(), 1000,
-      "Dropped invalid KRMsgNet payload from %s: %s",
-      payload.source_address.c_str(), error.c_str());
+      "Dropped invalid KRMsgNet payload: %s", error.c_str());
     return;
   }
 

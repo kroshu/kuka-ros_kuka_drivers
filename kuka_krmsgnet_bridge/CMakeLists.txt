@@ -7,6 +7,7 @@ endif()
 
 find_package(ament_cmake REQUIRED)
 find_package(kuka_driver_interfaces REQUIRED)
+find_package(kuka_external_control_sdk_common REQUIRED)
 find_package(rclcpp REQUIRED)
 find_package(rclcpp_components REQUIRED)
 
@@ -18,6 +19,7 @@ add_library(${PROJECT_NAME} SHARED
 )
 add_library(${PROJECT_NAME}::${PROJECT_NAME} ALIAS ${PROJECT_NAME})
 target_compile_features(${PROJECT_NAME} PUBLIC cxx_std_17)
+target_link_libraries(${PROJECT_NAME} Kuka::kuka-external-control-sdk-common)
 target_include_directories(${PROJECT_NAME} PUBLIC
   $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
   $<INSTALL_INTERFACE:include/${PROJECT_NAME}>
@@ -69,9 +71,11 @@ if(BUILD_TESTING)
   )
   target_include_directories(udp_receiver_test PRIVATE include)
   target_compile_features(udp_receiver_test PRIVATE cxx_std_17)
+  target_link_libraries(udp_receiver_test Kuka::kuka-external-control-sdk-common)
 endif()
 
-ament_export_dependencies(rclcpp rclcpp_components kuka_driver_interfaces)
+ament_export_dependencies(
+  rclcpp rclcpp_components kuka_driver_interfaces kuka_external_control_sdk_common)
 ament_export_include_directories(include/${PROJECT_NAME})
 ament_export_libraries(${PROJECT_NAME})
 ament_export_targets(export_${PROJECT_NAME})

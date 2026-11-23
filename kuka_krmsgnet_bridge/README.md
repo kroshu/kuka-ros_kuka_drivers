@@ -56,9 +56,7 @@ The default configuration is available in `config/kuka_krmsgnet_bridge.yaml`.
 
 | Parameter | Default | Description |
 | --- | ---: | --- |
-| `bind_address` | `"0.0.0.0"` | Local network address on which UDP messages are received. |
 | `port` | `65000` | UDP port used by the KRMsgNet sender. |
-| `receive_buffer_size` | `4096` | Maximum UDP payload size accepted by the receiver. |
 
 To use another parameter file:
 

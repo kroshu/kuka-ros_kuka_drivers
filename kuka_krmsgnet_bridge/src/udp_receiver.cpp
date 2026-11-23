@@ -14,41 +14,21 @@
 
 #include "kuka_krmsgnet_bridge/udp_receiver.hpp"
 
-#include <arpa/inet.h>
-#include <cerrno>
-#include <cstring>
+#include <chrono>
 #include <stdexcept>
-#include <string>
-#include <sys/socket.h>
-#include <unistd.h>
+#include <utility>
 
 namespace kuka_krmsgnet_bridge
 {
 
-UdpReceiver::UdpReceiver(
-  const std::string & bind_address, unsigned short port, size_t receive_buffer_size)
-: receive_buffer_size_(receive_buffer_size)
+UdpReceiver::UdpReceiver(unsigned short port)
+: subscriber_(
+    os::core::udp::communication::SocketAddress(port),
+    os::core::udp::communication::SocketAddress(), false)
 {
-  socket_fd_ = ::socket(AF_INET, SOCK_DGRAM, 0);
-  if (socket_fd_ < 0) {
-    throw std::runtime_error("failed to create UDP socket: " + std::string(std::strerror(errno)));
-  }
-
-  sockaddr_in address{};
-  address.sin_family = AF_INET;
-  address.sin_port = htons(port);
-  if (::inet_pton(AF_INET, bind_address.c_str(), &address.sin_addr) != 1) {
-    ::close(socket_fd_);
-    socket_fd_ = -1;
-    throw std::runtime_error("bind_address is not a valid IPv4 address: " + bind_address);
-  }
-
-  if (::bind(socket_fd_, reinterpret_cast<sockaddr *>(&address), sizeof(address)) != 0) {
-    const auto error = std::string(std::strerror(errno));
-    ::close(socket_fd_);
-    socket_fd_ = -1;
-    throw std::runtime_error(
-      "failed to bind UDP socket to " + bind_address + ":" + std::to_string(port) + ": " + error);
+  const auto result = subscriber_.Setup();
+  if (result != os::core::udp::communication::Subscriber::ErrorCode::kSuccess) {
+    throw std::runtime_error("failed to set up UDP receiver on port " + std::to_string(port));
   }
 }
 
@@ -70,57 +50,39 @@ void UdpReceiver::start(PayloadHandler payload_handler, ErrorHandler error_handl
   if (!error_handler_) {
     throw std::invalid_argument("UDP error handler must not be empty");
   }
-  running_.store(true);
+  stop_requested_.store(false);
   receiver_thread_ = std::thread(&UdpReceiver::receive_loop, this);
 }
 
 void UdpReceiver::stop()
 {
-  running_.store(false);
-  if (socket_fd_ >= 0) {
-    ::shutdown(socket_fd_, SHUT_RDWR);
-  }
+  stop_requested_.store(true);
   if (receiver_thread_.joinable()) {
     receiver_thread_.join();
-  }
-  if (socket_fd_ >= 0) {
-    ::close(socket_fd_);
-    socket_fd_ = -1;
   }
 }
 
 void UdpReceiver::receive_loop()
 {
-  std::string buffer(receive_buffer_size_, '\0');
-  while (running_.load()) {
-    sockaddr_in sender{};
-    socklen_t sender_length = sizeof(sender);
-    const auto received = ::recvfrom(
-      socket_fd_, buffer.data(), buffer.size(), MSG_TRUNC,
-      reinterpret_cast<sockaddr *>(&sender), &sender_length);
+  while (!stop_requested_.load()) {
+    const auto result =
+      subscriber_.WaitForAndReceive(std::chrono::milliseconds(100));
 
-    if (!running_.load()) {
+    if (stop_requested_.load()) {
       break;
     }
 
-    if (received < 0) {
-      if (errno == EINTR || errno == EAGAIN || errno == EWOULDBLOCK) {
-        continue;
-      }
-      error_handler_("UDP receive failed: " + std::string(std::strerror(errno)));
+    if (result == os::core::udp::communication::Subscriber::ErrorCode::kTimeout) {
+      continue;
+    }
+    if (result != os::core::udp::communication::Subscriber::ErrorCode::kSuccess) {
+      error_handler_("UDP receive failed");
       continue;
     }
 
-    char sender_address[INET_ADDRSTRLEN]{};
-    const auto * address = ::inet_ntop(
-      AF_INET, &sender.sin_addr, sender_address, sizeof(sender_address));
-    UdpPayload payload;
-    payload.source_address = address ? sender_address : "<unknown>";
-    payload.truncated = static_cast<size_t>(received) > buffer.size();
-    const auto payload_size = payload.truncated ?
-      buffer.size() : static_cast<size_t>(received);
-    payload.payload.assign(buffer.data(), payload_size);
-    payload_handler_(payload);
+    const auto message = subscriber_.GetMessage();
+    payload_handler_(
+      std::string_view(reinterpret_cast<const char *>(message.first), message.second));
   }
 }
 

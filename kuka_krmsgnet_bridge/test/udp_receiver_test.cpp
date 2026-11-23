@@ -78,13 +78,13 @@ void send_udp_payload(unsigned short port, std::string_view payload)
 TEST(KRMsgNetBridgeTest, ReceivesOneCompleteUdpPayload)
 {
   const auto port = find_available_udp_port();
-  kuka_krmsgnet_bridge::UdpReceiver receiver("127.0.0.1", port, 512);
-  std::promise<kuka_krmsgnet_bridge::UdpPayload> received_payload_promise;
+  kuka_krmsgnet_bridge::UdpReceiver receiver(port);
+  std::promise<std::string> received_payload_promise;
   auto received_payload_future = received_payload_promise.get_future();
 
   receiver.start(
-    [&received_payload_promise](const kuka_krmsgnet_bridge::UdpPayload & payload) {
-      received_payload_promise.set_value(payload);
+    [&received_payload_promise](const kuka_krmsgnet_bridge::UdpReceiver::Message & payload) {
+      received_payload_promise.set_value(std::string(payload));
     },
     [](const std::string &) {});
 
@@ -94,35 +94,7 @@ TEST(KRMsgNetBridgeTest, ReceivesOneCompleteUdpPayload)
   ASSERT_EQ(
     received_payload_future.wait_for(std::chrono::seconds(1)),
     std::future_status::ready);
-  const auto payload = received_payload_future.get();
-  EXPECT_FALSE(payload.truncated);
-  EXPECT_EQ(payload.payload, expected);
-
-  receiver.stop();
-}
-
-TEST(KRMsgNetBridgeTest, MarksOversizedUdpPayloadAsTruncated)
-{
-  const auto port = find_available_udp_port();
-  kuka_krmsgnet_bridge::UdpReceiver receiver("127.0.0.1", port, 8);
-  std::promise<kuka_krmsgnet_bridge::UdpPayload> received_payload_promise;
-  auto received_payload_future = received_payload_promise.get_future();
-
-  receiver.start(
-    [&received_payload_promise](const kuka_krmsgnet_bridge::UdpPayload & payload) {
-      received_payload_promise.set_value(payload);
-    },
-    [](const std::string &) {});
-
-  constexpr auto expected = "payload longer than eight bytes";
-  send_udp_payload(port, expected);
-
-  ASSERT_EQ(
-    received_payload_future.wait_for(std::chrono::seconds(1)),
-    std::future_status::ready);
-  const auto payload = received_payload_future.get();
-  EXPECT_TRUE(payload.truncated);
-  EXPECT_EQ(payload.payload, std::string(expected, 8));
+  EXPECT_EQ(received_payload_future.get(), expected);
 
   receiver.stop();
 }

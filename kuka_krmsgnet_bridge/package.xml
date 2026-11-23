@@ -11,6 +11,7 @@
   <buildtool_depend>ament_cmake</buildtool_depend>
 
   <depend>kuka_driver_interfaces</depend>
+  <depend>kuka_external_control_sdk_common</depend>
   <depend>rclcpp</depend>
   <depend>rclcpp_components</depend>
 

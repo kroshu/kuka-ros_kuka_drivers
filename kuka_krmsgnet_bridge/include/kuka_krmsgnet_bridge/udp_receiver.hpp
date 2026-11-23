@@ -16,29 +16,24 @@
 #define KRMSGNET_BRIDGE__UDP_RECEIVER_HPP_
 
 #include <atomic>
-#include <cstddef>
 #include <functional>
 #include <string>
+#include <string_view>
 #include <thread>
+
+#include "kuka/external-control-sdk/utils/os-core-udp-communication/subscriber.h"
 
 namespace kuka_krmsgnet_bridge
 {
 
-struct UdpPayload
-{
-  std::string payload;
-  std::string source_address;
-  bool truncated{false};
-};
-
 class UdpReceiver
 {
 public:
-  using PayloadHandler = std::function<void(const UdpPayload &)>;
+  using Message = std::string_view;
+  using PayloadHandler = std::function<void(const Message &)>;
   using ErrorHandler = std::function<void(const std::string &)>;
 
-  UdpReceiver(
-    const std::string & bind_address, unsigned short port, size_t receive_buffer_size);
+  explicit UdpReceiver(unsigned short port);
   ~UdpReceiver();
 
   UdpReceiver(const UdpReceiver &) = delete;
@@ -50,11 +45,10 @@ public:
 private:
   void receive_loop();
 
-  int socket_fd_{-1};
-  size_t receive_buffer_size_;
+  os::core::udp::communication::Subscriber subscriber_;
   PayloadHandler payload_handler_;
   ErrorHandler error_handler_;
-  std::atomic<bool> running_{false};
+  std::atomic<bool> stop_requested_{false};
   std::thread receiver_thread_;
 };
 

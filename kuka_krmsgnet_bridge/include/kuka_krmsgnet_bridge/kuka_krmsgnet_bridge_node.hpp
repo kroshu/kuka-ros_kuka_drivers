@@ -35,7 +35,7 @@ public:
   ~KRMsgNetBridgeNode() override;
 
 private:
-  void handle_payload(const UdpPayload & payload);
+  void handle_payload(const UdpReceiver::Message & payload);
   void handle_receive_error(const std::string & error);
 
   rclcpp::Publisher<kuka_driver_interfaces::msg::KRMsgNetEvent>::SharedPtr publisher_;
