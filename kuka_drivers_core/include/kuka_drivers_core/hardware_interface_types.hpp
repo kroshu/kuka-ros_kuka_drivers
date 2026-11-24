@@ -54,7 +54,6 @@ static constexpr char GUARD_STOP[] = "guard_stop";
 static constexpr char IN_MOTION[] = "in_motion";
 static constexpr char MOTION_POSSIBLE[] = "motion_possible";
 static constexpr char BRAKE_TEST_DUE[] = "brake_test_due";
-static constexpr char BRAKE_TEST_WORKING[] = "brake_test_working";
 static constexpr char BRAKE_TEST_WARNING[] = "brake_test_warning";
 
 /* FRI state interfaces */
