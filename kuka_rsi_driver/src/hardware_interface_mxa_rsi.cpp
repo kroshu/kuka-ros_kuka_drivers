@@ -80,6 +80,11 @@ KukaMxaRsiHardwareInterface::export_state_interfaces()
 
 CallbackReturn KukaMxaRsiHardwareInterface::on_configure(const rclcpp_lifecycle::State &)
 {
+  {
+    std::lock_guard<std::mutex> lk{init_mtx_};
+    init_report_ = {};
+  }
+
   // mxA server does not store control mode / cycle time, initialize with default
   initialize_command_interfaces(
     kuka_drivers_core::ControlMode::JOINT_POSITION_CONTROL, RsiCycleTime::RSI_4MS);
@@ -99,30 +104,39 @@ CallbackReturn KukaMxaRsiHardwareInterface::on_configure(const rclcpp_lifecycle:
     return CallbackReturn::ERROR;
   }
 
-  RCLCPP_INFO(
-    logger_, "Network setup successful - Controller: %s, mxA port: %d, RSI listening on %s:%d",
-    mxa_config.kli_ip_address.c_str(), mxa_config.mxa_client_port, mxa_config.client_ip.c_str(),
-    mxa_config.client_port);
-
   auto status = robot_ptr_->RegisterStatusResponseHandler(
     std::make_unique<StatusUpdateHandler>(this, &control_state_.status_manager));
   if (status.return_code != kuka::external::control::ReturnCode::OK)
   {
     RCLCPP_ERROR(logger_, "Registering status response handler failed: %s", status.message);
+    robot_ptr_.reset();
     return CallbackReturn::ERROR;
   }
 
   // Wait for the response to arrive from the controller
   std::unique_lock<std::mutex> lk{init_mtx_};
-  init_cv_.wait(lk, [this] { return init_report_.sequence_complete; });
+  if (!init_cv_.wait_for(
+        lk, std::chrono::seconds(1), [this] { return init_report_.sequence_complete; }))
+  {
+    RCLCPP_ERROR(
+      logger_,
+      "Timed out waiting for the mxAutomation server at %s; verify that it sends initialization "
+      "data to client port %d",
+      mxa_config.kli_ip_address.c_str(), mxa_config.mxa_client_port);
+    lk.unlock();
+    robot_ptr_.reset();
+    return CallbackReturn::ERROR;
+  }
+  const auto init_report = init_report_;
+  lk.unlock();
 
   if (verify_robot_model_)
   {
-    if (!init_report_.ok)
+    if (!init_report.ok)
     {
       RCLCPP_ERROR(
         logger_, "The driver is incompatible with the current hardware and software setup: %s",
-        init_report_.reason.c_str());
+        init_report.reason.c_str());
       robot_ptr_.reset();
       return CallbackReturn::ERROR;
     }
@@ -132,6 +146,11 @@ CallbackReturn KukaMxaRsiHardwareInterface::on_configure(const rclcpp_lifecycle:
   {
     RCLCPP_INFO(logger_, "Robot model verification is disabled, proceeding with the connection.");
   }
+
+  RCLCPP_INFO(
+    logger_, "Network setup successful - Controller: %s, mxA port: %d, RSI listening on %s:%d",
+    mxa_config.kli_ip_address.c_str(), mxa_config.mxa_client_port, mxa_config.client_ip.c_str(),
+    mxa_config.client_port);
 
   return CallbackReturn::SUCCESS;
 }

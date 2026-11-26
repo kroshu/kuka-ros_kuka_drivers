@@ -82,6 +82,11 @@ KukaEkiRsiHardwareInterface::export_state_interfaces()
 
 CallbackReturn KukaEkiRsiHardwareInterface::on_configure(const rclcpp_lifecycle::State &)
 {
+  {
+    std::lock_guard<std::mutex> lk{init_mtx_};
+    init_report_ = {};
+  }
+
   kuka::external::control::kss::Configuration eki_config;
   eki_config.installed_interface =
     kuka::external::control::kss::Configuration::InstalledInterface::EKI_RSI;
@@ -96,29 +101,41 @@ CallbackReturn KukaEkiRsiHardwareInterface::on_configure(const rclcpp_lifecycle:
     return CallbackReturn::ERROR;
   }
 
-  RCLCPP_INFO(
-    logger_, "Network setup successful - Controller: %s, RSI listening on %s:%d",
-    eki_config.kli_ip_address.c_str(), eki_config.client_ip.c_str(), eki_config.client_port);
-
   auto status = robot_ptr_->RegisterStatusResponseHandler(
     std::make_unique<StatusUpdateHandler>(this, &control_state_.status_manager));
   if (status.return_code != kuka::external::control::ReturnCode::OK)
   {
     RCLCPP_ERROR(logger_, "Registering status response handler failed: %s", status.message);
+    robot_ptr_.reset();
     return CallbackReturn::ERROR;
   }
 
   // Wait for the response to arrive from the controller
-  std::unique_lock<std::mutex> lk{init_mtx_};
-  init_cv_.wait(lk, [this] { return init_report_.sequence_complete; });
+  InitSequenceReport init_report;
+  bool initialization_timed_out = false;
+  {
+    std::unique_lock<std::mutex> lk{init_mtx_};
+    initialization_timed_out = !init_cv_.wait_for(
+      lk, std::chrono::seconds(1), [this] { return init_report_.sequence_complete; });
+    init_report = init_report_;
+  }
+
+  if (initialization_timed_out)
+  {
+    RCLCPP_ERROR(
+      logger_, "Timed out waiting for initialization data from the EKI server at %s",
+      eki_config.kli_ip_address.c_str());
+    robot_ptr_.reset();
+    return CallbackReturn::ERROR;
+  }
 
   if (verify_robot_model_)
   {
-    if (!init_report_.ok)
+    if (!init_report.ok)
     {
       RCLCPP_ERROR(
         logger_, "The driver is incompatible with the current hardware and software setup: %s",
-        init_report_.reason.c_str());
+        init_report.reason.c_str());
       robot_ptr_.reset();
       return CallbackReturn::ERROR;
     }
@@ -128,6 +145,10 @@ CallbackReturn KukaEkiRsiHardwareInterface::on_configure(const rclcpp_lifecycle:
   {
     RCLCPP_INFO(logger_, "Robot model verification is disabled, proceeding with the connection.");
   }
+
+  RCLCPP_INFO(
+    logger_, "Network setup successful - Controller: %s, RSI listening on %s:%d",
+    eki_config.kli_ip_address.c_str(), eki_config.client_ip.c_str(), eki_config.client_port);
 
   return CallbackReturn::SUCCESS;
 }
