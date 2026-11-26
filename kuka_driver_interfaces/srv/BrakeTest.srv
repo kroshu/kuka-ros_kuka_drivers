@@ -1,0 +1,5 @@
+# The request is intentionally empty: the brake test uses the configured SDK defaults.
+---
+uint8 state
+int32 error_code
+string message

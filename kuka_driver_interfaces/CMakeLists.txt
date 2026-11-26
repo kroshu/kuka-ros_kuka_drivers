@@ -26,6 +26,7 @@ rosidl_generate_interfaces(${PROJECT_NAME}
   "msg/HardwareEvent.msg"
   "msg/KssStatus.msg"
   "msg/KssStatusArray.msg"
+  "srv/BrakeTest.srv"
 )
 
 if(BUILD_TESTING)

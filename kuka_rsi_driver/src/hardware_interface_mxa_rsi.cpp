@@ -63,6 +63,10 @@ KukaMxaRsiHardwareInterface::export_command_interfaces()
     interface_prefix_ + hardware_interface::CONFIG_PREFIX, hardware_interface::CYCLE_TIME,
     &control_state_.cycle_time_command);
 
+  command_interfaces.emplace_back(
+    interface_prefix_ + hardware_interface::COMMAND_PREFIX,
+    hardware_interface::BRAKE_TEST_REQUEST, &brake_test_request_command_);
+
   return command_interfaces;
 }
 
@@ -75,6 +79,13 @@ KukaMxaRsiHardwareInterface::export_state_interfaces()
 
   control_state_.status_manager.RegisterStateInterfaces(state_interfaces, interface_prefix_);
 
+  state_interfaces.emplace_back(
+    interface_prefix_ + hardware_interface::STATE_PREFIX,
+    hardware_interface::BRAKE_TEST_STATE, &brake_test_state_);
+  state_interfaces.emplace_back(
+    interface_prefix_ + hardware_interface::STATE_PREFIX,
+    hardware_interface::BRAKE_TEST_ERROR_CODE, &brake_test_error_code_);
+
   return state_interfaces;
 }
 
@@ -83,6 +94,8 @@ CallbackReturn KukaMxaRsiHardwareInterface::on_configure(const rclcpp_lifecycle:
   // mxA server does not store control mode / cycle time, initialize with default
   initialize_command_interfaces(
     kuka_drivers_core::ControlMode::JOINT_POSITION_CONTROL, RsiCycleTime::RSI_4MS);
+  brake_test_request_command_ = 0.0;
+  previous_brake_test_request_ = false;
 
   kuka::external::control::kss::Configuration mxa_config;
   mxa_config.installed_interface =
@@ -150,6 +163,30 @@ return_type KukaMxaRsiHardwareInterface::read(
   const rclcpp::Time & time, const rclcpp::Duration & duration)
 {
   control_state_.status_manager.UpdateStateInterfaces();
+
+  const bool brake_test_requested = brake_test_request_command_ != 0.0;
+  if (brake_test_requested != previous_brake_test_request_)
+  {
+    if (brake_test_requested)
+    {
+      const auto result = robot_ptr_->RequestBrakeTest();
+      if (
+        result.return_code != kuka::external::control::ReturnCode::OK &&
+        result.return_code != kuka::external::control::ReturnCode::WARN)
+      {
+        RCLCPP_ERROR(logger_, "Brake-test request failed: %s", result.message);
+      }
+    }
+    else
+    {
+      robot_ptr_->ResetBrakeTestStatus();
+    }
+  }
+  previous_brake_test_request_ = brake_test_requested;
+
+  const auto brake_test_status = robot_ptr_->GetBrakeTestStatus();
+  brake_test_state_ = static_cast<double>(brake_test_status.state);
+  brake_test_error_code_ = static_cast<double>(brake_test_status.error_code);
 
   return KukaRSIHardwareInterfaceBase::read(time, duration);
 }
