@@ -309,7 +309,11 @@ def launch_setup(context, *args, **kwargs):
         ),
         parameters=[
             driver_config,
-            {"robot_models": [effective_robot_model], "use_gpio": use_gpio},
+            {
+                "robot_models": [effective_robot_model],
+                "use_gpio": use_gpio,
+                "driver_version": driver_version,
+            },
         ],
         prefix=prefix_cmd,
     )

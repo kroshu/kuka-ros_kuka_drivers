@@ -293,6 +293,7 @@ def launch_setup(context, *args, **kwargs):
             {
                 "robot_models": [robot1_hw_name, robot2_hw_name],
                 "use_gpio": use_gpio,
+                "driver_version": driver_version,
             },
         ],
         prefix=prefix_cmd,
