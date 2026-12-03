@@ -78,9 +78,9 @@ void send_udp_payload(unsigned short port, std::string_view payload)
 TEST(KRMsgNetBridgeTest, ReceivesOneCompleteUdpPayload)
 {
   const auto port = find_available_udp_port();
-  kuka_krmsgnet_bridge::UdpReceiver receiver(port);
   std::promise<std::string> received_payload_promise;
   auto received_payload_future = received_payload_promise.get_future();
+  kuka_krmsgnet_bridge::UdpReceiver receiver(port);
 
   receiver.start(
     [&received_payload_promise](const kuka_krmsgnet_bridge::UdpReceiver::Message & payload) {
