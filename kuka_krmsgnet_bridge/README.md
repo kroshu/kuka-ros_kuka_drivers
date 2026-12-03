@@ -40,9 +40,9 @@ Received events are published on:
 /kuka_krmsgnet_bridge/events
 ```
 
-The bridge publishes only the first event for each combination of controller hostname,
-robot name, message number, and event type in its history of the 100 most recently
-accepted keys.
+By default, every parsed event is published except message number 414 and
+5001, which are emitted repeatedly and can spam the topic. The
+blocklist can be changed with the `message_number_filter` parameter.
 
 Inspect events with:
 
@@ -57,6 +57,7 @@ The default configuration is available in `config/kuka_krmsgnet_bridge.yaml`.
 | Parameter | Default | Description |
 | --- | ---: | --- |
 | `port` | `65000` | UDP port used by the KRMsgNet sender. |
+| `message_number_filter` | `[414, 5001]` | Message numbers to suppress. An empty list publishes all parsed events. |
 
 To use another parameter file:
 

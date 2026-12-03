@@ -13,7 +13,6 @@ find_package(rclcpp_components REQUIRED)
 
 add_library(${PROJECT_NAME} SHARED
   src/krmsgnet_parser.cpp
-  src/message_deduplicator.cpp
   src/udp_receiver.cpp
   src/kuka_krmsgnet_bridge_node.cpp
 )
@@ -49,13 +48,6 @@ install(DIRECTORY config launch
 
 if(BUILD_TESTING)
   find_package(ament_cmake_gtest REQUIRED)
-
-  ament_add_gtest(message_deduplicator_test
-    test/message_deduplicator_test.cpp
-    src/message_deduplicator.cpp
-  )
-  target_include_directories(message_deduplicator_test PRIVATE include)
-  target_compile_features(message_deduplicator_test PRIVATE cxx_std_17)
 
   ament_add_gtest(krmsgnet_parser_test
     test/krmsgnet_parser_test.cpp

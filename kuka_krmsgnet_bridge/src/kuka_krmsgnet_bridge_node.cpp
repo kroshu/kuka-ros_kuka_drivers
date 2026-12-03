@@ -14,6 +14,7 @@
 
 #include "kuka_krmsgnet_bridge/kuka_krmsgnet_bridge_node.hpp"
 
+#include <algorithm>
 #include <limits>
 #include <stdexcept>
 #include <utility>
@@ -27,6 +28,8 @@ KRMsgNetBridgeNode::KRMsgNetBridgeNode(const rclcpp::NodeOptions & options)
 : rclcpp::Node("kuka_krmsgnet_bridge", options)
 {
   const auto port = declare_parameter<int64_t>("port", 65000);
+  message_number_filter_ =
+    declare_parameter<std::vector<int64_t>>("message_number_filter", {414, 5001});
 
   if (port < 1 || port > std::numeric_limits<uint16_t>::max()) {
     throw std::invalid_argument("port must be between 1 and 65535");
@@ -61,12 +64,13 @@ void KRMsgNetBridgeNode::handle_payload(const UdpReceiver::Message & payload)
 
   auto & msgPtr = std::get<KRMsgNetEventPtr>(result);
 
-  if (!deduplicator_.accept(
-      msgPtr->controller_hostname, msgPtr->robot_name, msgPtr->message_number,
-      msgPtr->event_type))
+  if (
+    std::find(
+      message_number_filter_.begin(), message_number_filter_.end(),
+      msgPtr->message_number) != message_number_filter_.end())
   {
     RCLCPP_DEBUG(
-      get_logger(), "Dropped duplicate KRMsgNet message %d from %s (event type %u)",
+      get_logger(), "Filtered KRMsgNet message %d from %s (event type %u)",
       msgPtr->message_number, msgPtr->controller_hostname.c_str(),
       static_cast<unsigned int>(msgPtr->event_type));
     return;
