@@ -145,9 +145,13 @@ CallbackReturn KukaRSIHardwareInterfaceBase::on_init(
     for (auto & [name, description] : *interfaces)
     {
       auto & interface = description.interface_info;
-      if (interface.initial_value.empty())
+      if (interface.initial_value.empty() || interface.initial_value == "false")
       {
         interface.initial_value = "0";
+      }
+      else if (interface.initial_value == "true")
+      {
+        interface.initial_value = "1";
       }
       interface.data_type = "double";
     }
