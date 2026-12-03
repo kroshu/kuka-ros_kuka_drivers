@@ -427,7 +427,11 @@ void KukaRSIHardwareInterfaceBase::Read(const int64_t request_timeout)
   }
   else
   {
-    RCLCPP_ERROR(logger_, "Failed to receive motion state %s", motion_state_status.message);
+    RCLCPP_ERROR(
+      logger_,
+      "Failed to receive RSI motion state while listening on %s:%s: %s",
+      info_.hardware_parameters.at("client_ip").c_str(),
+      info_.hardware_parameters.at("client_port").c_str(), motion_state_status.message);
     set_server_event(kuka_drivers_core::HardwareEvent::ERROR);
   }
 }
@@ -621,6 +625,15 @@ CallbackReturn KukaRSIHardwareInterfaceBase::extended_activation(const rclcpp_li
   // We must first receive the initial position of the robot
   // We set a longer timeout, since the first message might not arrive all that fast
   Read(5 * READ_TIMEOUT_MS);
+  if (!runtime_state_.msg_received)
+  {
+    RCLCPP_ERROR(
+      logger_,
+      "Activation failed because no RSI motion state was received. Check client IP/port and the "
+      "RSI configuration on the controller.");
+    robot_ptr_->CancelRsiProgram();
+    return CallbackReturn::FAILURE;
+  }
 
   for (const auto & [name, description] : joint_command_interfaces_)
   {
