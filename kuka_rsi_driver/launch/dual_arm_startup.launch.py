@@ -270,6 +270,7 @@ def launch_setup(context, *args, **kwargs):
                     "unconfigured": [robot1_hw_name, robot2_hw_name]
                 },
                 "hardware_synchronization.expect_blocking_read_write": True,
+                "hardware_synchronization.minimum_cycle_time": 0.001,
             },
         ],
         prefix=prefix_cmd,
