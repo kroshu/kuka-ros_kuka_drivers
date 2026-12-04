@@ -68,6 +68,7 @@ def launch_setup(context, *args, **kwargs):
     rt_prio = LaunchConfiguration("rt_prio")
     lock_memory = LaunchConfiguration("lock_memory")
     enable_rsi_monitoring = LaunchConfiguration("enable_rsi_monitoring")
+    enable_krmsgnet_bridge = LaunchConfiguration("enable_krmsgnet_bridge")
     if ns.perform(context) == "":
         tf_prefix = ""
     else:
@@ -281,10 +282,9 @@ def launch_setup(context, *args, **kwargs):
 
     control_node = Node(
         namespace=ns,
-        package="kuka_drivers_core",
-        executable="control_node",
+        package="controller_manager",
+        executable="ros2_control_node",
         parameters=[
-            robot_description,
             controller_config_file,
             {
                 "cpu_affinity": int(rt_core.perform(context)),
@@ -293,6 +293,8 @@ def launch_setup(context, *args, **kwargs):
                 "hardware_components_initial_state": {
                     "unconfigured": [tf_prefix + effective_robot_model]
                 },
+                "hardware_synchronization.expect_blocking_read_write": True,
+                "hardware_synchronization.minimum_cycle_time": 0.001,
             },
         ],
         prefix=prefix_cmd,
@@ -391,6 +393,23 @@ def launch_setup(context, *args, **kwargs):
                         "rsi_port": monitor_rsi_port,
                     }
                 ],
+            )
+        )
+
+    if enable_krmsgnet_bridge.perform(context) == "true":
+        krmsgnet_bridge_config = os.path.join(
+            get_package_share_directory("kuka_krmsgnet_bridge"),
+            "config",
+            "kuka_krmsgnet_bridge.yaml",
+        )
+        nodes_to_start.append(
+            Node(
+                namespace=ns,
+                package="kuka_krmsgnet_bridge",
+                executable="kuka_krmsgnet_bridge_node",
+                name="kuka_krmsgnet_bridge",
+                output="screen",
+                parameters=[krmsgnet_bridge_config],
             )
         )
 
@@ -510,6 +529,14 @@ def generate_launch_description():
     launch_arguments.append(
         DeclareLaunchArgument(
             "enable_rsi_monitoring", default_value="false", choices=["true", "false"]
+        )
+    )
+    launch_arguments.append(
+        DeclareLaunchArgument(
+            "enable_krmsgnet_bridge",
+            default_value="false",
+            choices=["true", "false"],
+            description="Start the KRMsgNet UDP event bridge with the driver",
         )
     )
     launch_arguments.append(
