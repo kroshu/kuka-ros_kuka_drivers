@@ -13,7 +13,7 @@
   <depend>generate_parameter_library</depend>
   <depend>kuka_driver_interfaces</depend>
   <depend>kuka_drivers_core</depend>
-  <depend>kuka-external-control-sdk-iiqka2</depend>
+  <depend>kuka_external_control_sdk_iiqka2</depend>
   <depend>lifecycle_msgs</depend>
   <depend>pluginlib</depend>
   <depend>rclcpp</depend>
