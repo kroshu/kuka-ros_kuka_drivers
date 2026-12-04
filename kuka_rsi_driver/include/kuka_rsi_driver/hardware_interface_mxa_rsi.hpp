@@ -86,9 +86,6 @@ private:
   bool verify_robot_model_;
   std::atomic<bool> stop_requested_{false};
 
-  double brake_test_request_command_ = 0.0;
-  double brake_test_state_ = 0.0;
-  double brake_test_error_code_ = 0.0;
   bool previous_brake_test_request_ = false;
 };
 }  // namespace kuka_rsi_driver

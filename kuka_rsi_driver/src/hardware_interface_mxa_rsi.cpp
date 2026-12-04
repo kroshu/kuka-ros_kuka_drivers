@@ -50,8 +50,8 @@ KukaMxaRsiHardwareInterface::export_unlisted_command_interface_descriptions()
 {
   auto command_interfaces =
     KukaRSIHardwareInterfaceBase::export_unlisted_command_interface_descriptions();
-  for (const auto & name : {hardware_interface::CONTROL_MODE, hardware_interface::CYCLE_TIME,
-    hardware_interface::BRAKE_TEST_REQUEST})
+  for (const auto & name :
+       {hardware_interface::CONTROL_MODE, hardware_interface::CYCLE_TIME})
   {
     hardware_interface::InterfaceInfo info;
     info.name = name;
@@ -59,6 +59,13 @@ KukaMxaRsiHardwareInterface::export_unlisted_command_interface_descriptions()
     info.initial_value = "0";
     command_interfaces.emplace_back(interface_prefix_ + hardware_interface::CONFIG_PREFIX, info);
   }
+
+  hardware_interface::InterfaceInfo brake_test_request;
+  brake_test_request.name = hardware_interface::BRAKE_TEST_REQUEST;
+  brake_test_request.data_type = "double";
+  brake_test_request.initial_value = "0";
+  command_interfaces.emplace_back(
+    interface_prefix_ + hardware_interface::COMMAND_PREFIX, brake_test_request);
   return command_interfaces;
 }
 
@@ -70,12 +77,15 @@ KukaMxaRsiHardwareInterface::export_unlisted_state_interface_descriptions()
 
   control_state_.status_manager.RegisterStateInterfaces(state_interfaces, interface_prefix_);
 
-  state_interfaces.emplace_back(
-    interface_prefix_ + hardware_interface::STATE_PREFIX,
-    hardware_interface::BRAKE_TEST_STATE, &brake_test_state_);
-  state_interfaces.emplace_back(
-    interface_prefix_ + hardware_interface::STATE_PREFIX,
-    hardware_interface::BRAKE_TEST_ERROR_CODE, &brake_test_error_code_);
+  for (const auto & name : {hardware_interface::BRAKE_TEST_STATE,
+                            hardware_interface::BRAKE_TEST_ERROR_CODE})
+  {
+    hardware_interface::InterfaceInfo info;
+    info.name = name;
+    info.data_type = "double";
+    info.initial_value = "0";
+    state_interfaces.emplace_back(interface_prefix_ + hardware_interface::STATE_PREFIX, info);
+  }
 
   return state_interfaces;
 }
@@ -90,7 +100,10 @@ CallbackReturn KukaMxaRsiHardwareInterface::on_configure(const rclcpp_lifecycle:
   // mxA server does not store control mode / cycle time, initialize with default
   initialize_command_interfaces(
     kuka_drivers_core::ControlMode::JOINT_POSITION_CONTROL, RsiCycleTime::RSI_4MS);
-  brake_test_request_command_ = 0.0;
+  set_command(
+    interface_prefix_ + hardware_interface::COMMAND_PREFIX + "/" +
+      hardware_interface::BRAKE_TEST_REQUEST,
+    0.0);
   previous_brake_test_request_ = false;
 
   kuka::external::control::kss::Configuration mxa_config;
@@ -175,7 +188,9 @@ return_type KukaMxaRsiHardwareInterface::read(
   control_state_.status_manager.UpdateStateInterfaces(
     *this, unlisted_state_interfaces_, interface_prefix_);
 
-  const bool brake_test_requested = brake_test_request_command_ != 0.0;
+  const bool brake_test_requested = get_command(
+    interface_prefix_ + hardware_interface::COMMAND_PREFIX + "/" +
+    hardware_interface::BRAKE_TEST_REQUEST) != 0.0;
   if (brake_test_requested != previous_brake_test_request_)
   {
     if (brake_test_requested)
@@ -196,8 +211,14 @@ return_type KukaMxaRsiHardwareInterface::read(
   previous_brake_test_request_ = brake_test_requested;
 
   const auto brake_test_status = robot_ptr_->GetBrakeTestStatus();
-  brake_test_state_ = static_cast<double>(brake_test_status.state);
-  brake_test_error_code_ = static_cast<double>(brake_test_status.error_code);
+  set_state(
+    interface_prefix_ + hardware_interface::STATE_PREFIX + "/" +
+      hardware_interface::BRAKE_TEST_STATE,
+    static_cast<double>(brake_test_status.state));
+  set_state(
+    interface_prefix_ + hardware_interface::STATE_PREFIX + "/" +
+      hardware_interface::BRAKE_TEST_ERROR_CODE,
+    static_cast<double>(brake_test_status.error_code));
 
   return KukaRSIHardwareInterfaceBase::read(time, duration);
 }
