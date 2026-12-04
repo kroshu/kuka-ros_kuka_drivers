@@ -28,6 +28,7 @@ rosidl_generate_interfaces(${PROJECT_NAME}
   "msg/KRMsgNetEvent.msg"
   "msg/KssStatus.msg"
   "msg/KssStatusArray.msg"
+  "srv/BrakeTest.srv"
   DEPENDENCIES
     builtin_interfaces
 )

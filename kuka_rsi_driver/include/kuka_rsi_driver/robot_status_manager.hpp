@@ -44,6 +44,8 @@ public:
     motion_possible_ = static_cast<double>(update.motion_possible_);
     operation_mode_ = static_cast<double>(update.operation_mode_);
     robot_stopped_ = static_cast<double>(update.robot_stopped_);
+    brake_test_due_ = static_cast<double>(update.brake_test_requested_);
+    brake_test_warning_ = static_cast<double>(update.brake_test_warning_);
     return *this;
   }
 
@@ -96,6 +98,8 @@ private:
   double motion_possible_ = 0.0;
   double operation_mode_ = 0.0;
   double robot_stopped_ = 0.0;
+  double brake_test_due_ = 0.0;
+  double brake_test_warning_ = 0.0;
 
   inline static constexpr std::pair<const char *, double StatusInterfaces::*> interface_data_[] = {
     {hardware_interface::CONTROL_MODE, &StatusInterfaces::control_mode_},
@@ -106,7 +110,9 @@ private:
     {hardware_interface::IN_MOTION, &StatusInterfaces::in_motion_},
     {hardware_interface::MOTION_POSSIBLE, &StatusInterfaces::motion_possible_},
     {hardware_interface::OPERATION_MODE, &StatusInterfaces::operation_mode_},
-    {hardware_interface::ROBOT_STOPPED, &StatusInterfaces::robot_stopped_}};
+    {hardware_interface::ROBOT_STOPPED, &StatusInterfaces::robot_stopped_},
+    {hardware_interface::BRAKE_TEST_DUE, &StatusInterfaces::brake_test_due_},
+    {hardware_interface::BRAKE_TEST_WARNING, &StatusInterfaces::brake_test_warning_}};
 };
 
 class StatusManager

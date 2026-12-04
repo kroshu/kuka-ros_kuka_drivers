@@ -311,7 +311,11 @@ def launch_setup(context, *args, **kwargs):
         ),
         parameters=[
             driver_config,
-            {"robot_models": [effective_robot_model], "use_gpio": use_gpio},
+            {
+                "robot_models": [effective_robot_model],
+                "use_gpio": use_gpio,
+                "driver_version": driver_version,
+            },
         ],
         prefix=prefix_cmd,
     )
@@ -360,6 +364,11 @@ def launch_setup(context, *args, **kwargs):
     if driver_version.perform(context) in {"eki_rsi", "mxa_rsi"}:
         controllers["control_mode_handler"] = config_file("kuka_control_mode_handler_config.yaml")
         controllers["kss_message_handler"] = config_file("kuka_kss_message_handler_config.yaml")
+
+    if driver_version.perform(context) == "mxa_rsi":
+        controllers["kuka_brake_test_controller"] = config_file(
+            "kuka_brake_test_controller_config.yaml"
+        )
 
     controller_spawners = [
         controller_spawner(name, prefix_cmd, param_file)
