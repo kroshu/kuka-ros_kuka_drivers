@@ -85,17 +85,16 @@ private:
     std::pair<BoolStatusMember, size_t>{
       &kuka_driver_interfaces::msg::KssStatus::motion_possible, 6},
     std::pair<BoolStatusMember, size_t>{&kuka_driver_interfaces::msg::KssStatus::robot_stopped, 8},
-    std::pair<BoolStatusMember, size_t>{
-      &kuka_driver_interfaces::msg::KssStatus::brake_test_due, 9},
+    std::pair<BoolStatusMember, size_t>{&kuka_driver_interfaces::msg::KssStatus::brake_test_due, 9},
     std::pair<BoolStatusMember, size_t>{
       &kuka_driver_interfaces::msg::KssStatus::brake_test_warning, 10}};
 
   static constexpr std::array<const char *, 11> STATE_INTERFACE_NAMES = {
-    hardware_interface::CONTROL_MODE,    hardware_interface::CYCLE_TIME,
-    hardware_interface::DRIVES_POWERED,  hardware_interface::EMERGENCY_STOP,
-    hardware_interface::GUARD_STOP,      hardware_interface::IN_MOTION,
-    hardware_interface::MOTION_POSSIBLE, hardware_interface::OPERATION_MODE,
-    hardware_interface::ROBOT_STOPPED,   hardware_interface::BRAKE_TEST_DUE,
+    hardware_interface::CONTROL_MODE,      hardware_interface::CYCLE_TIME,
+    hardware_interface::DRIVES_POWERED,    hardware_interface::EMERGENCY_STOP,
+    hardware_interface::GUARD_STOP,        hardware_interface::IN_MOTION,
+    hardware_interface::MOTION_POSSIBLE,   hardware_interface::OPERATION_MODE,
+    hardware_interface::ROBOT_STOPPED,     hardware_interface::BRAKE_TEST_DUE,
     hardware_interface::BRAKE_TEST_WARNING};
 
   KUKA_KSS_MESSAGE_HANDLER_LOCAL static std::string ComposeInterfaceName(

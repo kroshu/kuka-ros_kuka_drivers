@@ -50,8 +50,7 @@ KukaMxaRsiHardwareInterface::export_unlisted_command_interface_descriptions()
 {
   auto command_interfaces =
     KukaRSIHardwareInterfaceBase::export_unlisted_command_interface_descriptions();
-  for (const auto & name :
-       {hardware_interface::CONTROL_MODE, hardware_interface::CYCLE_TIME})
+  for (const auto & name : {hardware_interface::CONTROL_MODE, hardware_interface::CYCLE_TIME})
   {
     hardware_interface::InterfaceInfo info;
     info.name = name;
@@ -77,8 +76,8 @@ KukaMxaRsiHardwareInterface::export_unlisted_state_interface_descriptions()
 
   control_state_.status_manager.RegisterStateInterfaces(state_interfaces, interface_prefix_);
 
-  for (const auto & name : {hardware_interface::BRAKE_TEST_STATE,
-                            hardware_interface::BRAKE_TEST_ERROR_CODE})
+  for (const auto & name :
+       {hardware_interface::BRAKE_TEST_STATE, hardware_interface::BRAKE_TEST_ERROR_CODE})
   {
     hardware_interface::InterfaceInfo info;
     info.name = name;
@@ -189,8 +188,8 @@ return_type KukaMxaRsiHardwareInterface::read(
     *this, unlisted_state_interfaces_, interface_prefix_);
 
   const bool brake_test_requested = get_command(
-    interface_prefix_ + hardware_interface::COMMAND_PREFIX + "/" +
-    hardware_interface::BRAKE_TEST_REQUEST) != 0.0;
+                                      interface_prefix_ + hardware_interface::COMMAND_PREFIX + "/" +
+                                      hardware_interface::BRAKE_TEST_REQUEST) != 0.0;
   if (brake_test_requested != previous_brake_test_request_)
   {
     if (brake_test_requested)

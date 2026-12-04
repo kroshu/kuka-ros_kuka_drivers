@@ -224,9 +224,8 @@ return_type KukaRSIHardwareInterfaceBase::write(const rclcpp::Time &, const rclc
     return return_type::OK;
   }
 
-  const auto interpolation_count_name =
-    interface_prefix_ + hardware_interface::CONFIG_PREFIX + "/" +
-    hardware_interface::INTERPOLATION_COUNT;
+  const auto interpolation_count_name = interface_prefix_ + hardware_interface::CONFIG_PREFIX +
+                                        "/" + hardware_interface::INTERPOLATION_COUNT;
   uint32_t current_count = static_cast<uint32_t>(get_command(interpolation_count_name));
   // Skip validation while count is 0: EventBroadcaster only increments after all HW interfaces
   // report CONTROL_STARTED
@@ -241,9 +240,8 @@ return_type KukaRSIHardwareInterfaceBase::write(const rclcpp::Time &, const rclc
     {
       current_count = kuka_drivers_core::hardware_interface_utils::WaitForInterpolationCount(
         expected_count, current_count, runtime_state_.is_async_hardware,
-        [this, &interpolation_count_name]() {
-          return static_cast<uint32_t>(get_command(interpolation_count_name));
-        });
+        [this, &interpolation_count_name]()
+        { return static_cast<uint32_t>(get_command(interpolation_count_name)); });
 
       if (current_count != expected_count && runtime_state_.is_active)
       {
@@ -427,8 +425,7 @@ void KukaRSIHardwareInterfaceBase::Read(const int64_t request_timeout)
   else
   {
     RCLCPP_ERROR(
-      logger_,
-      "Failed to receive RSI motion state while listening on %s:%s: %s",
+      logger_, "Failed to receive RSI motion state while listening on %s:%s: %s",
       info_.hardware_parameters.at("client_ip").c_str(),
       info_.hardware_parameters.at("client_port").c_str(), motion_state_status.message);
     set_server_event(kuka_drivers_core::HardwareEvent::ERROR);
@@ -724,28 +721,26 @@ void KukaRSIHardwareInterfaceBase::Write()
   auto & control_signal = robot_ptr_->GetControlSignal();
   control_signal.AddJointPositionValues(
     info_.joints.cbegin(), info_.joints.cend(),
-    [this](const hardware_interface::ComponentInfo & joint) {
-      return get_command(joint.name + "/" + hardware_interface::HW_IF_POSITION);
-    });
+    [this](const hardware_interface::ComponentInfo & joint)
+    { return get_command(joint.name + "/" + hardware_interface::HW_IF_POSITION); });
   if (optional_interface_flags_.has_velocity_command_interface)
   {
     control_signal.AddVelocityValues(
       info_.joints.cbegin(), info_.joints.cend(),
-      [this](const hardware_interface::ComponentInfo & joint) {
-        return get_command(joint.name + "/" + hardware_interface::HW_IF_VELOCITY);
-      });
+      [this](const hardware_interface::ComponentInfo & joint)
+      { return get_command(joint.name + "/" + hardware_interface::HW_IF_VELOCITY); });
   }
   if (optional_interface_flags_.has_torque_command_interface)
   {
     control_signal.AddTorqueValues(
       info_.joints.cbegin(), info_.joints.cend(),
-      [this](const hardware_interface::ComponentInfo & joint) {
-        return get_command(joint.name + "/" + hardware_interface::HW_IF_EFFORT);
-      });
+      [this](const hardware_interface::ComponentInfo & joint)
+      { return get_command(joint.name + "/" + hardware_interface::HW_IF_EFFORT); });
   }
   control_signal.AddGPIOValues(
     info_.gpios[0].command_interfaces.cbegin(), info_.gpios[0].command_interfaces.cend(),
-    [this](const hardware_interface::InterfaceInfo & info) {
+    [this](const hardware_interface::InterfaceInfo & info)
+    {
       const auto name = info_.gpios[0].name + "/" + info.name;
       return get_command(name);
     });
@@ -783,9 +778,8 @@ void KukaRSIHardwareInterfaceBase::ResetDiagnostics()
 
 kuka::external::control::Status KukaRSIHardwareInterfaceBase::ChangeCycleTime()
 {
-  const RsiCycleTime cycle_time =
-    static_cast<RsiCycleTime>(get_command(
-      interface_prefix_ + hardware_interface::CONFIG_PREFIX + "/" + hardware_interface::CYCLE_TIME));
+  const RsiCycleTime cycle_time = static_cast<RsiCycleTime>(get_command(
+    interface_prefix_ + hardware_interface::CONFIG_PREFIX + "/" + hardware_interface::CYCLE_TIME));
 
   if (control_state_.prev_cycle_time != cycle_time)
   {

@@ -38,8 +38,7 @@ std::optional<int32_t> parse_integer(std::string_view value)
   }
 
   int32_t result = 0;
-  const auto [ptr, error] =
-    std::from_chars(value.data(), value.data() + value.size(), result);
+  const auto [ptr, error] = std::from_chars(value.data(), value.data() + value.size(), result);
   if (error != std::errc{} || ptr != value.data() + value.size())
   {
     return std::nullopt;
@@ -68,8 +67,7 @@ std::optional<int32_t> parse_source_time(std::string_view value)
   // Validate format: MM/dd/yyyy HH:mm:ss
   constexpr size_t expected_size = 19;
   if (
-    value.size() != expected_size ||
-    value[2] != '/' || value[5] != '/' || value[10] != ' ' ||
+    value.size() != expected_size || value[2] != '/' || value[5] != '/' || value[10] != ' ' ||
     value[13] != ':' || value[16] != ':')
   {
     return std::nullopt;
@@ -180,7 +178,7 @@ ParseResult KRMsgNetParser::parse(std::string_view payload)
   {
     message_type = KRMsgNetEvent::MESSAGE_TYPE_EVENT;
   }
-  else if (message_type_text == "QUITT")
+  else if (message_type_text == "QUIT")
   {
     message_type = KRMsgNetEvent::MESSAGE_TYPE_QUITT;
   }
@@ -190,7 +188,7 @@ ParseResult KRMsgNetParser::parse(std::string_view payload)
   }
   else
   {
-    return ParseError("MessageType is not INFO, STATE, EVENT, QUITT, or UNKNOWN");
+    return ParseError("MessageType is not INFO, STATE, EVENT, QUIT, or UNKNOWN");
   }
 
   const auto & event_text = (*fields)[7];

@@ -101,10 +101,9 @@ controller_interface::CallbackReturn KukaBrakeTestController::on_configure(
   const rclcpp_lifecycle::State &)
 {
   brake_test_service_ = get_node()->create_service<BrakeTestService>(
-    "~/brake_test",
-    std::bind(
-      &KukaBrakeTestController::HandleBrakeTestRequest, this, std::placeholders::_1,
-      std::placeholders::_2));
+    "~/brake_test", std::bind(
+                      &KukaBrakeTestController::HandleBrakeTestRequest, this, std::placeholders::_1,
+                      std::placeholders::_2));
   return controller_interface::CallbackReturn::SUCCESS;
 }
 
@@ -151,17 +150,15 @@ controller_interface::return_type KukaBrakeTestController::update(
     const auto previous_status = robot_state.latest_status.load();
     robot_state.emergency_stop.store(
       static_cast<bool>(state_interfaces_[state_interface_offset].get_optional().value_or(false)));
-    robot_state.operation_mode.store(
-      static_cast<kuka::external::control::OperationMode>(
-        state_interfaces_[state_interface_offset + 1].get_optional().value_or(
-          static_cast<double>(kuka::external::control::OperationMode::UNSPECIFIED))));
-    robot_state.latest_status.store({
-      static_cast<BrakeTestState>(state_interfaces_[state_interface_offset + 2]
-                                    .get_optional()
-                                    .value_or(static_cast<double>(previous_status.state))),
-      static_cast<int32_t>(state_interfaces_[state_interface_offset + 3]
-                             .get_optional()
-                             .value_or(static_cast<double>(previous_status.error_code)))});
+    robot_state.operation_mode.store(static_cast<kuka::external::control::OperationMode>(
+      state_interfaces_[state_interface_offset + 1].get_optional().value_or(
+        static_cast<double>(kuka::external::control::OperationMode::UNSPECIFIED))));
+    robot_state.latest_status.store(
+      {static_cast<BrakeTestState>(
+         state_interfaces_[state_interface_offset + 2].get_optional().value_or(
+           static_cast<double>(previous_status.state))),
+       static_cast<int32_t>(state_interfaces_[state_interface_offset + 3].get_optional().value_or(
+         static_cast<double>(previous_status.error_code)))});
 
     const double command_value = robot_state.command_buffer.load() ? 1.0 : 0.0;
     if (!command_interfaces_[index].set_value(command_value))
@@ -179,11 +176,11 @@ void KukaBrakeTestController::HandleBrakeTestRequest(
 {
   const auto set_response =
     [response](const kuka::external::control::kss::BrakeTestStatus & status, std::string message)
-    {
-      response->state = static_cast<uint8_t>(status.state);
-      response->error_code = status.error_code;
-      response->message = message;
-    };
+  {
+    response->state = static_cast<uint8_t>(status.state);
+    response->error_code = status.error_code;
+    response->message = message;
+  };
 
   if (get_lifecycle_id() != lifecycle_msgs::msg::State::PRIMARY_STATE_ACTIVE)
   {
@@ -223,9 +220,8 @@ void KukaBrakeTestController::HandleBrakeTestRequest(
   const auto deadline =
     std::chrono::steady_clock::now() + std::chrono::duration<double>(params_.timeout);
 
-  while (
-    status.state != BrakeTestState::IDLE &&
-    get_lifecycle_id() == lifecycle_msgs::msg::State::PRIMARY_STATE_ACTIVE && rclcpp::ok())
+  while (status.state != BrakeTestState::IDLE &&
+         get_lifecycle_id() == lifecycle_msgs::msg::State::PRIMARY_STATE_ACTIVE && rclcpp::ok())
   {
     if (std::chrono::steady_clock::now() >= deadline)
     {
@@ -244,8 +240,7 @@ void KukaBrakeTestController::HandleBrakeTestRequest(
 
   robot_state.command_buffer.store(true);
 
-  while (
-    get_lifecycle_id() == lifecycle_msgs::msg::State::PRIMARY_STATE_ACTIVE && rclcpp::ok())
+  while (get_lifecycle_id() == lifecycle_msgs::msg::State::PRIMARY_STATE_ACTIVE && rclcpp::ok())
   {
     status = robot_state.latest_status.load();
     if (kuka::external::control::kss::IsFinished(status.state))
@@ -256,10 +251,9 @@ void KukaBrakeTestController::HandleBrakeTestRequest(
     {
       robot_state.command_buffer.store(false);
       set_response(
-        status,
-        kuka::external::control::kss::IsPending(status.state)
-          ? "Brake-test operation timed out while waiting for completion"
-          : "Brake-test operation timed out while waiting for acknowledgement");
+        status, kuka::external::control::kss::IsPending(status.state)
+                  ? "Brake-test operation timed out while waiting for completion"
+                  : "Brake-test operation timed out while waiting for acknowledgement");
       return;
     }
     rate.sleep();
@@ -267,11 +261,10 @@ void KukaBrakeTestController::HandleBrakeTestRequest(
 
   robot_state.command_buffer.store(false);
   set_response(
-    status,
-    get_lifecycle_id() == lifecycle_msgs::msg::State::PRIMARY_STATE_ACTIVE && rclcpp::ok()
-      ? std::string{"Brake test "} +
-          std::string{kuka::external::control::kss::BrakeTestStateToString(status.state)}
-      : "Brake-test controller deactivated");
+    status, get_lifecycle_id() == lifecycle_msgs::msg::State::PRIMARY_STATE_ACTIVE && rclcpp::ok()
+              ? std::string{"Brake test "} +
+                  std::string{kuka::external::control::kss::BrakeTestStateToString(status.state)}
+              : "Brake-test controller deactivated");
 }
 
 }  // namespace kuka_controllers

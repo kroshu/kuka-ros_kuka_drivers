@@ -22,7 +22,7 @@ The iiQKA.OS2 real-time interface handles timing on the controller side, so
 external control is always synchronized with the internal control cycle. This
 means that calling the `read` method of the `controller_manager` cannot return
 immediately, but has to wait until the controller sends an update, which is
-triggered by the internal clock. The default `ros2_control_node` excutable supports this
+triggered by the internal clock. The default `ros2_control_node` executable supports this
 blocking read behavior when the
 `hardware_synchronization.expect_blocking_read_write` parameter is set to
 `true`, as it is in the driver's launch files.

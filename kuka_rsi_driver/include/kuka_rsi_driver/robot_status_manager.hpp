@@ -59,14 +59,14 @@ public:
       info.name = name;
       info.data_type = "double";
       info.initial_value = std::to_string(this->*member);
-      state_interfaces.emplace_back(
-        interface_prefix + hardware_interface::STATE_PREFIX, info);
+      state_interfaces.emplace_back(interface_prefix + hardware_interface::STATE_PREFIX, info);
     }
   }
 
   void UpdateStateInterfaces(
     hardware_interface::HardwareComponentInterface & hardware,
-    const std::unordered_map<std::string, hardware_interface::InterfaceDescription> & state_interfaces,
+    const std::unordered_map<std::string, hardware_interface::InterfaceDescription> &
+      state_interfaces,
     const std::string & interface_prefix)
   {
     const auto prefix = interface_prefix + hardware_interface::STATE_PREFIX + "/";
@@ -134,7 +134,8 @@ public:
 
   void UpdateStateInterfaces(
     hardware_interface::HardwareComponentInterface & hardware,
-    const std::unordered_map<std::string, hardware_interface::InterfaceDescription> & state_interfaces,
+    const std::unordered_map<std::string, hardware_interface::InterfaceDescription> &
+      state_interfaces,
     const std::string & interface_prefix)
   {
     std::lock_guard<std::mutex> lck{status_mtx_};

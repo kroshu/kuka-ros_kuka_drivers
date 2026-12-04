@@ -31,7 +31,8 @@ KRMsgNetBridgeNode::KRMsgNetBridgeNode(const rclcpp::NodeOptions & options)
   message_number_filter_ =
     declare_parameter<std::vector<int64_t>>("message_number_filter", {414, 5001});
 
-  if (port < 1 || port > std::numeric_limits<uint16_t>::max()) {
+  if (port < 1 || port > std::numeric_limits<uint16_t>::max())
+  {
     throw std::invalid_argument("port must be between 1 and 65535");
   }
   const auto port_u16 = static_cast<unsigned short>(port);
@@ -40,25 +41,22 @@ KRMsgNetBridgeNode::KRMsgNetBridgeNode(const rclcpp::NodeOptions & options)
   receiver_.emplace(port_u16);
 
   receiver_->start(
-    [this](const UdpReceiver::Message & payload) {handle_payload(payload);},
-    [this](const std::string & error) {handle_receive_error(error);});
+    [this](const UdpReceiver::Message & payload) { handle_payload(payload); },
+    [this](const std::string & error) { handle_receive_error(error); });
 
   RCLCPP_INFO(get_logger(), "KRMsgNet UDP bridge listening on port %ld", port);
 }
 
-KRMsgNetBridgeNode::~KRMsgNetBridgeNode()
-{
-  receiver_.reset();
-}
+KRMsgNetBridgeNode::~KRMsgNetBridgeNode() { receiver_.reset(); }
 
 void KRMsgNetBridgeNode::handle_payload(const UdpReceiver::Message & payload)
 {
   auto result = KRMsgNetParser::parse(payload);
-  if (std::holds_alternative<ParseError>(result)) {
+  if (std::holds_alternative<ParseError>(result))
+  {
     const auto & error = std::get<ParseError>(result);
     RCLCPP_WARN_THROTTLE(
-      get_logger(), *get_clock(), 1000,
-      "Dropped invalid KRMsgNet payload: %s", error.c_str());
+      get_logger(), *get_clock(), 1000, "Dropped invalid KRMsgNet payload: %s", error.c_str());
     return;
   }
 
@@ -66,13 +64,12 @@ void KRMsgNetBridgeNode::handle_payload(const UdpReceiver::Message & payload)
 
   if (
     std::find(
-      message_number_filter_.begin(), message_number_filter_.end(),
-      msgPtr->message_number) != message_number_filter_.end())
+      message_number_filter_.begin(), message_number_filter_.end(), msgPtr->message_number) !=
+    message_number_filter_.end())
   {
     RCLCPP_DEBUG(
-      get_logger(), "Filtered KRMsgNet message %d from %s (event type %u)",
-      msgPtr->message_number, msgPtr->controller_hostname.c_str(),
-      static_cast<unsigned int>(msgPtr->event_type));
+      get_logger(), "Filtered KRMsgNet message %d from %s (event type %u)", msgPtr->message_number,
+      msgPtr->controller_hostname.c_str(), static_cast<unsigned int>(msgPtr->event_type));
     return;
   }
 

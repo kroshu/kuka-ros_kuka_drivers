@@ -20,20 +20,22 @@ from launch_ros.substitutions import FindPackageShare
 
 
 def generate_launch_description():
-    return LaunchDescription([
-        DeclareLaunchArgument(
-            "config",
-            default_value=[
-                FindPackageShare("kuka_krmsgnet_bridge"),
-                "/config/kuka_krmsgnet_bridge.yaml",
-            ],
-            description="KRMsgNet bridge parameter file",
-        ),
-        Node(
-            package="kuka_krmsgnet_bridge",
-            executable="kuka_krmsgnet_bridge_node",
-            name="kuka_krmsgnet_bridge",
-            output="screen",
-            parameters=[LaunchConfiguration("config")],
-        ),
-    ])
+    return LaunchDescription(
+        [
+            DeclareLaunchArgument(
+                "config",
+                default_value=[
+                    FindPackageShare("kuka_krmsgnet_bridge"),
+                    "/config/kuka_krmsgnet_bridge.yaml",
+                ],
+                description="KRMsgNet bridge parameter file",
+            ),
+            Node(
+                package="kuka_krmsgnet_bridge",
+                executable="kuka_krmsgnet_bridge_node",
+                name="kuka_krmsgnet_bridge",
+                output="screen",
+                parameters=[LaunchConfiguration("config")],
+            ),
+        ]
+    )

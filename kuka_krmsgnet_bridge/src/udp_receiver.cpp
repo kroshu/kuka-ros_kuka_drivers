@@ -27,27 +27,28 @@ UdpReceiver::UdpReceiver(unsigned short port)
     os::core::udp::communication::SocketAddress(), false)
 {
   const auto result = subscriber_.Setup();
-  if (result != os::core::udp::communication::Subscriber::ErrorCode::kSuccess) {
+  if (result != os::core::udp::communication::Subscriber::ErrorCode::kSuccess)
+  {
     throw std::runtime_error("failed to set up UDP receiver on port " + std::to_string(port));
   }
 }
 
-UdpReceiver::~UdpReceiver()
-{
-  stop();
-}
+UdpReceiver::~UdpReceiver() { stop(); }
 
 void UdpReceiver::start(PayloadHandler payload_handler, ErrorHandler error_handler)
 {
-  if (receiver_thread_.joinable()) {
+  if (receiver_thread_.joinable())
+  {
     throw std::logic_error("UDP receiver is already running");
   }
   payload_handler_ = std::move(payload_handler);
   error_handler_ = std::move(error_handler);
-  if (!payload_handler_) {
+  if (!payload_handler_)
+  {
     throw std::invalid_argument("UDP payload handler must not be empty");
   }
-  if (!error_handler_) {
+  if (!error_handler_)
+  {
     throw std::invalid_argument("UDP error handler must not be empty");
   }
   stop_requested_.store(false);
@@ -57,25 +58,29 @@ void UdpReceiver::start(PayloadHandler payload_handler, ErrorHandler error_handl
 void UdpReceiver::stop()
 {
   stop_requested_.store(true);
-  if (receiver_thread_.joinable()) {
+  if (receiver_thread_.joinable())
+  {
     receiver_thread_.join();
   }
 }
 
 void UdpReceiver::receive_loop()
 {
-  while (!stop_requested_.load()) {
-    const auto result =
-      subscriber_.WaitForAndReceive(std::chrono::milliseconds(100));
+  while (!stop_requested_.load())
+  {
+    const auto result = subscriber_.WaitForAndReceive(std::chrono::milliseconds(100));
 
-    if (stop_requested_.load()) {
+    if (stop_requested_.load())
+    {
       break;
     }
 
-    if (result == os::core::udp::communication::Subscriber::ErrorCode::kTimeout) {
+    if (result == os::core::udp::communication::Subscriber::ErrorCode::kTimeout)
+    {
       continue;
     }
-    if (result != os::core::udp::communication::Subscriber::ErrorCode::kSuccess) {
+    if (result != os::core::udp::communication::Subscriber::ErrorCode::kSuccess)
+    {
       error_handler_("UDP receive failed");
       continue;
     }

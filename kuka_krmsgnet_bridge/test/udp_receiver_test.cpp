@@ -15,13 +15,13 @@
 #include <gtest/gtest.h>
 
 #include <arpa/inet.h>
+#include <sys/socket.h>
+#include <unistd.h>
 #include <chrono>
 #include <future>
 #include <stdexcept>
 #include <string>
 #include <string_view>
-#include <sys/socket.h>
-#include <unistd.h>
 
 #include "kuka_krmsgnet_bridge/udp_receiver.hpp"
 
@@ -35,20 +35,17 @@ unsigned short find_available_udp_port()
   port_probe.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
   port_probe.sin_port = 0;
   const auto probe_socket = ::socket(AF_INET, SOCK_DGRAM, 0);
-  if (probe_socket < 0) {
+  if (probe_socket < 0)
+  {
     throw std::runtime_error("failed to create UDP port probe");
   }
-  if (
-    ::bind(
-      probe_socket, reinterpret_cast<sockaddr *>(&port_probe), sizeof(port_probe)) != 0)
+  if (::bind(probe_socket, reinterpret_cast<sockaddr *>(&port_probe), sizeof(port_probe)) != 0)
   {
     ::close(probe_socket);
     throw std::runtime_error("failed to bind UDP port probe");
   }
   socklen_t probe_length = sizeof(port_probe);
-  if (
-    ::getsockname(
-      probe_socket, reinterpret_cast<sockaddr *>(&port_probe), &probe_length) != 0)
+  if (::getsockname(probe_socket, reinterpret_cast<sockaddr *>(&port_probe), &probe_length) != 0)
   {
     ::close(probe_socket);
     throw std::runtime_error("failed to read UDP port probe");
@@ -69,8 +66,8 @@ void send_udp_payload(unsigned short port, std::string_view payload)
   ASSERT_EQ(::inet_pton(AF_INET, "127.0.0.1", &target.sin_addr), 1);
   ASSERT_EQ(
     ::sendto(
-      socket_fd, payload.data(), payload.size(), 0,
-      reinterpret_cast<sockaddr *>(&target), sizeof(target)),
+      socket_fd, payload.data(), payload.size(), 0, reinterpret_cast<sockaddr *>(&target),
+      sizeof(target)),
     static_cast<ssize_t>(payload.size()));
   ::close(socket_fd);
 }
@@ -83,17 +80,14 @@ TEST(KRMsgNetBridgeTest, ReceivesOneCompleteUdpPayload)
   kuka_krmsgnet_bridge::UdpReceiver receiver(port);
 
   receiver.start(
-    [&received_payload_promise](const kuka_krmsgnet_bridge::UdpReceiver::Message & payload) {
-      received_payload_promise.set_value(std::string(payload));
-    },
+    [&received_payload_promise](const kuka_krmsgnet_bridge::UdpReceiver::Message & payload)
+    { received_payload_promise.set_value(std::string(payload)); },
     [](const std::string &) {});
 
   constexpr auto expected = "one complete payload";
   send_udp_payload(port, expected);
 
-  ASSERT_EQ(
-    received_payload_future.wait_for(std::chrono::seconds(1)),
-    std::future_status::ready);
+  ASSERT_EQ(received_payload_future.wait_for(std::chrono::seconds(1)), std::future_status::ready);
   EXPECT_EQ(received_payload_future.get(), expected);
 
   receiver.stop();

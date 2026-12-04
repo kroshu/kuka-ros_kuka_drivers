@@ -152,4 +152,3 @@ The `GetControllersForMode()` method returns the controllers needed for the requ
 ## Type definitions and modified control node
 
 Additionally common type definitions are included for control modes (see the [control mode definitions](../kuka_drivers/doc/0_Overview.md#control-mode-definitions)) and hardware interface types.
-
