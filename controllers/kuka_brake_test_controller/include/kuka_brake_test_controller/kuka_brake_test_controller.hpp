@@ -18,6 +18,7 @@
 #include <atomic>
 #include <memory>
 #include <string>
+#include <vector>
 
 #include "controller_interface/controller_interface.hpp"
 #include "kuka/external-control-sdk/common/irobot.h"
@@ -57,8 +58,18 @@ public:
 private:
   using BrakeTestService = kuka_driver_interfaces::srv::BrakeTest;
 
+  struct RobotState
+  {
+    std::atomic<bool> command_buffer{false};
+    std::atomic<bool> emergency_stop{false};
+    std::atomic<kuka::external::control::OperationMode> operation_mode{
+      kuka::external::control::OperationMode::UNSPECIFIED};
+    std::atomic<kuka::external::control::kss::BrakeTestStatus> latest_status{};
+  };
+
   KUKA_BRAKE_TEST_CONTROLLER_LOCAL std::string ComposeInterfaceName(
-    const std::string & interface_group, const std::string & interface_name) const;
+    const std::string & robot_prefix, const std::string & interface_group,
+    const std::string & interface_name) const;
   KUKA_BRAKE_TEST_CONTROLLER_LOCAL void HandleBrakeTestRequest(
     const std::shared_ptr<BrakeTestService::Request> request,
     const std::shared_ptr<BrakeTestService::Response> response);
@@ -67,11 +78,8 @@ private:
   using ParamListener = kuka_brake_test_controller::ParamListener;
 
   Params params_;
-  std::atomic<bool> command_buffer_{false};
-  std::atomic<bool> emergency_stop_{false};
-  std::atomic<kuka::external::control::OperationMode> operation_mode_{
-    kuka::external::control::OperationMode::UNSPECIFIED};
-  std::atomic<kuka::external::control::kss::BrakeTestStatus> latest_status_{};
+  std::vector<std::string> robot_prefixes_;
+  std::vector<RobotState> robot_states_;
   rclcpp::Service<BrakeTestService>::SharedPtr brake_test_service_;
 };
 

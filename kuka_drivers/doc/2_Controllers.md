@@ -91,20 +91,21 @@ only with the MXA + RSI driver (`mxa_rsi`).
 Call `~/brake_test` while the controller is active:
 
 ```shell
-ros2 service call /kuka_brake_test_controller/brake_test kuka_driver_interfaces/srv/BrakeTest "{}"
+ros2 service call /kuka_brake_test_controller/brake_test kuka_driver_interfaces/srv/BrakeTest "{robot_prefix: ''}"
 ```
 
-The response contains the brake-test `state`, robot `error_code`, and result `message`. A
-request requires an active controller, no emergency stop, `EXT` operation mode, and no brake
-test already in progress. Terminal states are `SUCCEEDED` (`4`), `WARNING` (`5`), `FAILED`
-(`6`), `ABORTED` (`7`), and `ERROR` (`8`).
+Each request triggers one brake test for the specified `robot_prefix`. The prefix must match
+an entry in the `robot_prefixes` parameter. The response contains the brake-test `state`, robot
+`error_code`, and result `message`. A request requires an active controller, no emergency stop,
+`EXT` operation mode, and no brake test already in progress. Terminal states are `SUCCEEDED` (`4`), `WARNING`
+(`5`), `FAILED` (`6`), `ABORTED` (`7`), and `ERROR` (`8`).
 
 __Required Parameters__: None
 
 __Optional Parameters__:
 
-- `robot_prefix` (`string`, default `''`):
-  Prefix of the robot interfaces; empty for an unprefixed robot.
+- `robot_prefixes` (`string[]`, default `['']`):
+  Prefixes of the configured robots; use an empty entry for an unprefixed robot.
 - `timeout` (`double`, default `5.0`): Positive timeout in seconds for the complete brake-test
   operation.
 

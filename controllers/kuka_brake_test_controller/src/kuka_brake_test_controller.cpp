@@ -14,6 +14,7 @@
 
 #include "kuka_brake_test_controller/kuka_brake_test_controller.hpp"
 
+#include <algorithm>
 #include <chrono>
 #include <exception>
 #include <functional>
@@ -44,37 +45,56 @@ controller_interface::CallbackReturn KukaBrakeTestController::on_init()
     RCLCPP_ERROR(get_node()->get_logger(), "Failed to initialize parameters: %s", ex.what());
     return controller_interface::CallbackReturn::ERROR;
   }
+
+  robot_prefixes_ = params_.robot_prefixes;
+  if (robot_prefixes_.empty())
+  {
+    RCLCPP_ERROR(get_node()->get_logger(), "At least one robot prefix is required");
+    return controller_interface::CallbackReturn::ERROR;
+  }
+  // Construct the final size at once because RobotState's atomics are not movable for resize().
+  robot_states_ = std::vector<RobotState>(robot_prefixes_.size());
   return controller_interface::CallbackReturn::SUCCESS;
 }
 
 std::string KukaBrakeTestController::ComposeInterfaceName(
-  const std::string & interface_group, const std::string & interface_name) const
+  const std::string & robot_prefix, const std::string & interface_group,
+  const std::string & interface_name) const
 {
-  return params_.robot_prefix.empty()
-           ? interface_group + "/" + interface_name
-           : params_.robot_prefix + "_" + interface_group + "/" + interface_name;
+  return robot_prefix.empty() ? interface_group + "/" + interface_name
+                              : robot_prefix + "_" + interface_group + "/" + interface_name;
 }
 
 controller_interface::InterfaceConfiguration
 KukaBrakeTestController::command_interface_configuration() const
 {
+  std::vector<std::string> interface_names;
+  for (const auto & robot_prefix : robot_prefixes_)
+  {
+    interface_names.push_back(ComposeInterfaceName(
+      robot_prefix, hardware_interface::COMMAND_PREFIX, hardware_interface::BRAKE_TEST_REQUEST));
+  }
   return controller_interface::InterfaceConfiguration{
-    controller_interface::interface_configuration_type::INDIVIDUAL,
-    {ComposeInterfaceName(
-      hardware_interface::COMMAND_PREFIX, hardware_interface::BRAKE_TEST_REQUEST)}};
+    controller_interface::interface_configuration_type::INDIVIDUAL, interface_names};
 }
 
 controller_interface::InterfaceConfiguration
 KukaBrakeTestController::state_interface_configuration() const
 {
+  std::vector<std::string> interface_names;
+  for (const auto & robot_prefix : robot_prefixes_)
+  {
+    interface_names.push_back(ComposeInterfaceName(
+      robot_prefix, hardware_interface::STATE_PREFIX, hardware_interface::EMERGENCY_STOP));
+    interface_names.push_back(ComposeInterfaceName(
+      robot_prefix, hardware_interface::STATE_PREFIX, hardware_interface::OPERATION_MODE));
+    interface_names.push_back(ComposeInterfaceName(
+      robot_prefix, hardware_interface::STATE_PREFIX, hardware_interface::BRAKE_TEST_STATE));
+    interface_names.push_back(ComposeInterfaceName(
+      robot_prefix, hardware_interface::STATE_PREFIX, hardware_interface::BRAKE_TEST_ERROR_CODE));
+  }
   return controller_interface::InterfaceConfiguration{
-    controller_interface::interface_configuration_type::INDIVIDUAL,
-    {ComposeInterfaceName(hardware_interface::STATE_PREFIX, hardware_interface::EMERGENCY_STOP),
-     ComposeInterfaceName(hardware_interface::STATE_PREFIX, hardware_interface::OPERATION_MODE),
-     ComposeInterfaceName(
-       hardware_interface::STATE_PREFIX, hardware_interface::BRAKE_TEST_STATE),
-     ComposeInterfaceName(
-       hardware_interface::STATE_PREFIX, hardware_interface::BRAKE_TEST_ERROR_CODE)}};
+    controller_interface::interface_configuration_type::INDIVIDUAL, interface_names};
 }
 
 controller_interface::CallbackReturn KukaBrakeTestController::on_configure(
@@ -91,11 +111,14 @@ controller_interface::CallbackReturn KukaBrakeTestController::on_configure(
 controller_interface::CallbackReturn KukaBrakeTestController::on_activate(
   const rclcpp_lifecycle::State &)
 {
-  command_buffer_.store(false);
-  if (!command_interfaces_.front().set_value(0.0))
+  for (size_t index = 0; index < robot_states_.size(); ++index)
   {
-    RCLCPP_ERROR(get_node()->get_logger(), "Failed to reset brake-test command interface");
-    return controller_interface::CallbackReturn::ERROR;
+    robot_states_[index].command_buffer.store(false);
+    if (!command_interfaces_[index].set_value(0.0))
+    {
+      RCLCPP_ERROR(get_node()->get_logger(), "Failed to reset brake-test command interface");
+      return controller_interface::CallbackReturn::ERROR;
+    }
   }
   RCLCPP_INFO(get_node()->get_logger(), "Brake-test controller activated");
   return controller_interface::CallbackReturn::SUCCESS;
@@ -104,11 +127,14 @@ controller_interface::CallbackReturn KukaBrakeTestController::on_activate(
 controller_interface::CallbackReturn KukaBrakeTestController::on_deactivate(
   const rclcpp_lifecycle::State &)
 {
-  command_buffer_.store(false);
-  if (!command_interfaces_.front().set_value(0.0))
+  for (size_t index = 0; index < robot_states_.size(); ++index)
   {
-    RCLCPP_ERROR(get_node()->get_logger(), "Failed to reset brake-test command interface");
-    return controller_interface::CallbackReturn::ERROR;
+    robot_states_[index].command_buffer.store(false);
+    if (!command_interfaces_[index].set_value(0.0))
+    {
+      RCLCPP_ERROR(get_node()->get_logger(), "Failed to reset brake-test command interface");
+      return controller_interface::CallbackReturn::ERROR;
+    }
   }
   RCLCPP_INFO(get_node()->get_logger(), "Brake-test controller deactivated");
   return controller_interface::CallbackReturn::SUCCESS;
@@ -117,32 +143,38 @@ controller_interface::CallbackReturn KukaBrakeTestController::on_deactivate(
 controller_interface::return_type KukaBrakeTestController::update(
   const rclcpp::Time &, const rclcpp::Duration &)
 {
-  const auto previous_status = latest_status_.load();
-  emergency_stop_.store(
-    static_cast<bool>(state_interfaces_[0].get_optional().value_or(false)));
-  operation_mode_.store(
-    static_cast<kuka::external::control::OperationMode>(
-      state_interfaces_[1].get_optional().value_or(
-        static_cast<double>(
-          kuka::external::control::OperationMode::UNSPECIFIED))));
-  latest_status_.store({
-    static_cast<BrakeTestState>(
-      state_interfaces_[2].get_optional().value_or(static_cast<double>(previous_status.state))),
-    static_cast<int32_t>(state_interfaces_[3]
-                           .get_optional()
-                           .value_or(static_cast<double>(previous_status.error_code)))});
-
-  const double command_value = command_buffer_.load() ? 1.0 : 0.0;
-  if (!command_interfaces_.front().set_value(command_value))
+  const auto state_interfaces_per_robot = state_interfaces_.size() / robot_states_.size();
+  for (size_t index = 0; index < robot_states_.size(); ++index)
   {
-    RCLCPP_ERROR(get_node()->get_logger(), "Failed to write brake-test command interface");
-    return controller_interface::return_type::ERROR;
+    auto & robot_state = robot_states_[index];
+    const auto state_interface_offset = index * state_interfaces_per_robot;
+    const auto previous_status = robot_state.latest_status.load();
+    robot_state.emergency_stop.store(
+      static_cast<bool>(state_interfaces_[state_interface_offset].get_optional().value_or(false)));
+    robot_state.operation_mode.store(
+      static_cast<kuka::external::control::OperationMode>(
+        state_interfaces_[state_interface_offset + 1].get_optional().value_or(
+          static_cast<double>(kuka::external::control::OperationMode::UNSPECIFIED))));
+    robot_state.latest_status.store({
+      static_cast<BrakeTestState>(state_interfaces_[state_interface_offset + 2]
+                                    .get_optional()
+                                    .value_or(static_cast<double>(previous_status.state))),
+      static_cast<int32_t>(state_interfaces_[state_interface_offset + 3]
+                             .get_optional()
+                             .value_or(static_cast<double>(previous_status.error_code)))});
+
+    const double command_value = robot_state.command_buffer.load() ? 1.0 : 0.0;
+    if (!command_interfaces_[index].set_value(command_value))
+    {
+      RCLCPP_ERROR(get_node()->get_logger(), "Failed to write brake-test command interface");
+      return controller_interface::return_type::ERROR;
+    }
   }
   return controller_interface::return_type::OK;
 }
 
 void KukaBrakeTestController::HandleBrakeTestRequest(
-  const std::shared_ptr<BrakeTestService::Request>,
+  const std::shared_ptr<BrakeTestService::Request> request,
   const std::shared_ptr<BrakeTestService::Response> response)
 {
   const auto set_response =
@@ -155,28 +187,39 @@ void KukaBrakeTestController::HandleBrakeTestRequest(
 
   if (get_lifecycle_id() != lifecycle_msgs::msg::State::PRIMARY_STATE_ACTIVE)
   {
-    set_response(latest_status_.load(), "Brake-test controller is inactive");
+    set_response({}, "Brake-test controller is inactive");
     return;
   }
-  if (emergency_stop_.load())
+
+  const auto robot_it =
+    std::find(robot_prefixes_.begin(), robot_prefixes_.end(), request->robot_prefix);
+  if (robot_it == robot_prefixes_.end())
   {
-    set_response(latest_status_.load(), "Emergency stop is active");
+    set_response({}, "Unknown robot_prefix");
     return;
   }
-  if (operation_mode_.load() != kuka::external::control::OperationMode::EXT)
+
+  const auto robot_index = std::distance(robot_prefixes_.begin(), robot_it);
+  auto & robot_state = robot_states_[robot_index];
+  auto status = robot_state.latest_status.load();
+  if (robot_state.emergency_stop.load())
   {
-    set_response(latest_status_.load(), "Robot is not in EXT operation mode");
+    set_response(status, "Emergency stop is active");
     return;
   }
-  if (kuka::external::control::kss::IsPending(latest_status_.load().state))
+  if (robot_state.operation_mode.load() != kuka::external::control::OperationMode::EXT)
   {
-    set_response(latest_status_.load(), "A brake test is already running");
+    set_response(status, "Robot is not in EXT operation mode");
+    return;
+  }
+  if (kuka::external::control::kss::IsPending(status.state))
+  {
+    set_response(status, "A brake test is already running");
     return;
   }
 
   rclcpp::Rate rate(50.0);
-  command_buffer_.store(false);
-  auto status = latest_status_.load();
+  robot_state.command_buffer.store(false);
   const auto deadline =
     std::chrono::steady_clock::now() + std::chrono::duration<double>(params_.timeout);
 
@@ -189,7 +232,7 @@ void KukaBrakeTestController::HandleBrakeTestRequest(
       set_response(status, "Brake-test operation timed out while waiting for status reset");
       return;
     }
-    status = latest_status_.load();
+    status = robot_state.latest_status.load();
     rate.sleep();
   }
 
@@ -199,19 +242,19 @@ void KukaBrakeTestController::HandleBrakeTestRequest(
     return;
   }
 
-  command_buffer_.store(true);
+  robot_state.command_buffer.store(true);
 
   while (
     get_lifecycle_id() == lifecycle_msgs::msg::State::PRIMARY_STATE_ACTIVE && rclcpp::ok())
   {
-    status = latest_status_.load();
+    status = robot_state.latest_status.load();
     if (kuka::external::control::kss::IsFinished(status.state))
     {
       break;
     }
     if (std::chrono::steady_clock::now() >= deadline)
     {
-      command_buffer_.store(false);
+      robot_state.command_buffer.store(false);
       set_response(
         status,
         kuka::external::control::kss::IsPending(status.state)
@@ -222,7 +265,7 @@ void KukaBrakeTestController::HandleBrakeTestRequest(
     rate.sleep();
   }
 
-  command_buffer_.store(false);
+  robot_state.command_buffer.store(false);
   set_response(
     status,
     get_lifecycle_id() == lifecycle_msgs::msg::State::PRIMARY_STATE_ACTIVE && rclcpp::ok()

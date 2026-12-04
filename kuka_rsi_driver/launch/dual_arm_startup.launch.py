@@ -348,6 +348,11 @@ def launch_setup(context, *args, **kwargs):
             "kuka_kss_message_handler_config_dual_arm.yaml"
         )
 
+    if driver_version.perform(context) == "mxa_rsi":
+        controllers["kuka_brake_test_controller"] = config_file(
+            "kuka_brake_test_controller_config_dual_arm.yaml"
+        )
+
     controller_spawners = [
         controller_spawner(name, prefix_cmd, param_file)
         for name, param_file in controllers.items()
